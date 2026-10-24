@@ -1,4 +1,4 @@
-﻿# PRODUCT DECISIONS — Roommate Expense App
+# PRODUCT DECISIONS — Roommate Expense App
 > Tài liệu ghi lại các quyết định sản phẩm đã được chốt. Mỗi khi code liên quan đến nghiệp vụ, hãy đọc file này trước để đảm bảo không mâu thuẫn.
 
 ---
@@ -59,14 +59,16 @@
 
 ## 6. Quy tắc Làm tròn Tiền lẻ (Rounding Rule)
 
-> ⚠️ Chưa chốt — Cần quyết định trước khi viết `calculator.ts`
+> ✅ **Đã chốt:** Làm tròn lên đến bội số **1.000đ** gần nhất (`Math.ceil`). Người thanh toán trước (`paid_by`) được hưởng phần chênh lệch dôi ra (coi như tiền công trả trước).
 
-Ví dụ: 100.000đ chia đều cho 3 người = 33.333,33đ/người.
-
-**Các phương án:**
-- **A:** Làm tròn xuống đến 1.000đ, phần dư gán cho **người tạo hóa đơn**.
-- **B:** Làm tròn xuống đến 1.000đ, phần dư gán cho **người trả tiền trước (paid_by)**.
-- **C:** Phân bổ phần dư ngẫu nhiên cho 1 người trong danh sách.
+- **Công thức tính phần mỗi người:**
+  `Math.ceil((amount / memberCount) / 1000) * 1000`
+- **Ví dụ thực tế:**
+  - Hóa đơn **100.000đ** chia cho **3 người**:
+    - Mỗi người tính: `ceil(33.333 / 1000) * 1000` = **34.000đ**.
+    - 3 người × 34.000đ = 102.000đ.
+    - Người trả trước (`paid_by`) bỏ 100.000đ, thu về đủ thì được dôi **2.000đ**.
+  - Nếu chia chẵn (VD: 90.000đ / 3 người = 30.000đ): Giữ nguyên đúng 30.000đ/người.
 
 ---
 
@@ -74,7 +76,7 @@ Ví dụ: 100.000đ chia đều cho 3 người = 33.333,33đ/người.
 
 | Chủ đề | Trạng thái |
 |---|---|
-| Quy tắc làm tròn tiền lẻ | ⏳ Chưa chốt |
+| Quy tắc làm tròn tiền lẻ | ✅ Đã chốt (Làm tròn lên 1.000đ, người trả trước hưởng dôi) |
 | Luồng đăng nhập (Google / Email OTP / Phone) | ⏳ Chưa chốt |
 | Thông báo (Push notification / In-app only) | ⏳ Chưa chốt — Phase 2 |
 | OCR chụp hóa đơn tự động | ⏳ Phase 2 |
