@@ -1,11 +1,12 @@
-﻿# 🗄️ DATABASE SCHEMA & DATA MODEL
-> Tài liệu chi tiết về 7 bảng CSDL Supabase (PostgreSQL), mối quan hệ và đoạn mã khởi tạo SQL hoàn chỉnh.
+﻿# Database Schema & Data Model
+
+Reference documentation for the 7 core Supabase (PostgreSQL) tables, their relationships, and the initial SQL setup script.
 
 ---
 
-## 1. Sơ đồ Quan hệ Thực thể (ERD)
+## 1. Entity Relationship Diagram (ERD)
 
-```
+```text
 [auth.users] (Supabase Auth)
      │ (1 - 1)
      ▼
@@ -25,72 +26,72 @@
 
 ---
 
-## 2. Chi tiết 7 Bảng Cốt lõi
+## 2. Core Tables
 
-### 2.1. `users` (Hồ sơ người dùng & Tài khoản nhận tiền)
-- `id` (UUID, PK): Khóa chính, tham chiếu tới `auth.users(id)`.
-- `name` (VARCHAR): Họ và tên hiển thị.
-- `phone` (VARCHAR): Số điện thoại.
-- `bank_code` (VARCHAR): Mã ngân hàng theo chuẩn VietQR (VD: `MB`, `VCB`, `TCB`).
-- `bank_account` (VARCHAR): Số tài khoản ngân hàng.
-- `bank_holder_name` (VARCHAR): Tên in hoa trên thẻ ngân hàng.
-- `avatar_url` (TEXT): Link ảnh đại diện lấy từ Google OAuth.
-- `created_at` (TIMESTAMPTZ): Thời gian tạo.
+### 2.1. `users` (Profiles & Receiving Bank Details)
+- `id` (UUID, PK): Primary key referencing `auth.users(id)`.
+- `name` (VARCHAR): Display name.
+- `phone` (VARCHAR): Phone number.
+- `bank_code` (VARCHAR): VietQR bank code (e.g., `MB`, `VCB`, `TCB`).
+- `bank_account` (VARCHAR): Bank account number.
+- `bank_holder_name` (VARCHAR): Account holder name (uppercase, as printed on the card).
+- `avatar_url` (TEXT): Avatar URL from Google OAuth.
+- `created_at` (TIMESTAMPTZ): Creation timestamp.
 
-### 2.2. `groups` (Nhóm sinh hoạt / Chuyến đi)
-- `id` (UUID, PK): Mã định danh nhóm.
-- `name` (VARCHAR): Tên nhóm (VD: "Phòng Trọ 302").
-- `created_by` (UUID, FK): Người tạo nhóm (trỏ về `users.id`).
-- `created_at` (TIMESTAMPTZ): Thời gian tạo.
+### 2.2. `groups` (Shared Expense Groups)
+- `id` (UUID, PK): Group identifier.
+- `name` (VARCHAR): Group name (e.g., "Room 302").
+- `created_by` (UUID, FK): Creator referencing `users.id`.
+- `created_at` (TIMESTAMPTZ): Creation timestamp.
 
-### 2.3. `group_members` (Quan hệ Thành viên - Nhóm)
-- `group_id` (UUID, FK): Khóa ngoại trỏ về `groups.id`.
-- `user_id` (UUID, FK): Khóa ngoại trỏ về `users.id`.
-- `role` (VARCHAR): Quyền hạn (`ADMIN` hoặc `MEMBER`).
-- `joined_at` (TIMESTAMPTZ): Thời gian tham gia.
+### 2.3. `group_members` (Group Membership)
+- `group_id` (UUID, FK): References `groups.id`.
+- `user_id` (UUID, FK): References `users.id`.
+- `role` (VARCHAR): Member role (`ADMIN` or `MEMBER`).
+- `joined_at` (TIMESTAMPTZ): Join timestamp.
 - *PK:* `(group_id, user_id)`
 
-### 2.4. `expenses` (Hóa đơn tổng cộng)
-- `id` (UUID, PK): Mã hóa đơn.
-- `group_id` (UUID, FK): Nhóm phát sinh chi tiêu.
-- `paid_by` (UUID, FK): Người bỏ tiền túi thanh toán trước.
-- `title` (VARCHAR): Tiêu đề (VD: "Siêu thị WinMart").
-- `total_amount` (BIGINT): Tổng tiền (VNĐ).
-- `expense_date` (DATE): Ngày chi tiêu.
-- `created_at` (TIMESTAMPTZ): Thời gian nhập.
+### 2.4. `expenses` (Top-Level Bills)
+- `id` (UUID, PK): Expense identifier.
+- `group_id` (UUID, FK): Group where the expense occurred.
+- `paid_by` (UUID, FK): Member who paid upfront.
+- `title` (VARCHAR): Expense title (e.g., "WinMart groceries").
+- `total_amount` (BIGINT): Total amount in VND.
+- `expense_date` (DATE): Date of the expense.
+- `created_at` (TIMESTAMPTZ): Record creation timestamp.
 
-### 2.5. `expense_items` (Bóc tách từng món trong hóa đơn)
-- `id` (UUID, PK): Mã món hàng.
-- `expense_id` (UUID, FK): Thuộc hóa đơn nào.
-- `name` (VARCHAR): Tên món (VD: "Dầu ăn", "Mỹ phẩm riêng").
-- `amount` (BIGINT): Giá trị món hàng (VNĐ).
-- `created_at` (TIMESTAMPTZ): Thời gian tạo.
+### 2.5. `expense_items` (Line Items Within a Bill)
+- `id` (UUID, PK): Item identifier.
+- `expense_id` (UUID, FK): Parent expense.
+- `name` (VARCHAR): Item name (e.g., "Cooking oil", "Personal items").
+- `amount` (BIGINT): Item amount in VND.
+- `created_at` (TIMESTAMPTZ): Creation timestamp.
 
-### 2.6. `item_splits` (Chi tiết người chịu tiền cho từng món)
-- `id` (UUID, PK): Mã lượt chia.
-- `item_id` (UUID, FK): Thuộc món hàng nào.
-- `user_id` (UUID, FK): Người chịu tiền món này.
-- `amount_owed` (BIGINT): Số tiền phải chịu.
+### 2.6. `item_splits` (Per-Member Shares per Item)
+- `id` (UUID, PK): Split identifier.
+- `item_id` (UUID, FK): Parent item.
+- `user_id` (UUID, FK): Member responsible for this share.
+- `amount_owed` (BIGINT): Amount owed by this member in VND.
 - *UNIQUE:* `(item_id, user_id)`
 
-### 2.7. `settlements` (Ghi nhận trả nợ & Chuyển khoản VietQR)
-- `id` (UUID, PK): Mã giao dịch.
-- `group_id` (UUID, FK): Thuộc nhóm nào.
-- `from_user` (UUID, FK): Người chuyển khoản trả (Người nợ).
-- `to_user` (UUID, FK): Người nhận tiền (Chủ nợ).
-- `amount` (BIGINT): Số tiền chuyển.
-- `is_paid` (BOOLEAN): Trạng thái (False = Đang chờ, True = Đã xác nhận).
-- `created_at` (TIMESTAMPTZ): Thời gian tạo lệnh.
+### 2.7. `settlements` (Direct Repayments & VietQR Transfers)
+- `id` (UUID, PK): Settlement identifier.
+- `group_id` (UUID, FK): Related group.
+- `from_user` (UUID, FK): Sender (debtor).
+- `to_user` (UUID, FK): Recipient (creditor).
+- `amount` (BIGINT): Transfer amount in VND.
+- `is_paid` (BOOLEAN): Confirmation status (`FALSE` = pending, `TRUE` = confirmed).
+- `created_at` (TIMESTAMPTZ): Creation timestamp.
 
 ---
 
-## 3. SQL Script Khởi tạo Toàn bộ (Full Initializer)
+## 3. Initial SQL Setup Script
 
 ```sql
--- 1. BẬT EXTENSION UUID
+-- 1. Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
--- 2. BẢNG USERS
+-- 2. users table
 CREATE TABLE public.users (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
@@ -102,7 +103,7 @@ CREATE TABLE public.users (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
--- 3. BẢNG GROUPS
+-- 3. groups table
 CREATE TABLE public.groups (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
@@ -110,7 +111,7 @@ CREATE TABLE public.groups (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
--- 4. BẢNG GROUP_MEMBERS
+-- 4. group_members table
 CREATE TABLE public.group_members (
     group_id UUID REFERENCES public.groups(id) ON DELETE CASCADE,
     user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
@@ -119,7 +120,7 @@ CREATE TABLE public.group_members (
     PRIMARY KEY (group_id, user_id)
 );
 
--- 5. BẢNG EXPENSES
+-- 5. expenses table
 CREATE TABLE public.expenses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     group_id UUID NOT NULL REFERENCES public.groups(id) ON DELETE CASCADE,
@@ -130,7 +131,7 @@ CREATE TABLE public.expenses (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
--- 6. BẢNG EXPENSE_ITEMS
+-- 6. expense_items table
 CREATE TABLE public.expense_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     expense_id UUID NOT NULL REFERENCES public.expenses(id) ON DELETE CASCADE,
@@ -139,7 +140,7 @@ CREATE TABLE public.expense_items (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
--- 7. BẢNG ITEM_SPLITS
+-- 7. item_splits table
 CREATE TABLE public.item_splits (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     item_id UUID NOT NULL REFERENCES public.expense_items(id) ON DELETE CASCADE,
@@ -148,7 +149,7 @@ CREATE TABLE public.item_splits (
     UNIQUE(item_id, user_id)
 );
 
--- 8. BẢNG SETTLEMENTS
+-- 8. settlements table
 CREATE TABLE public.settlements (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     group_id UUID NOT NULL REFERENCES public.groups(id) ON DELETE CASCADE,
@@ -159,7 +160,7 @@ CREATE TABLE public.settlements (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
--- 9. TRIGGER ĐỒNG BỘ AUTH USER
+-- 9. Trigger to sync newly created Supabase Auth users
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -169,7 +170,7 @@ BEGIN
     COALESCE(
       new.raw_user_meta_data->>'full_name',
       new.raw_user_meta_data->>'name',
-      'Thành viên mới'
+      'New Member'
     ),
     new.phone,
     new.raw_user_meta_data->>'avatar_url'
