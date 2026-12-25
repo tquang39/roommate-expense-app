@@ -1,8 +1,8 @@
 ﻿import { createBrowserClient } from '@supabase/ssr'
 
 /**
- * Supabase Client danh cho Client Components ("use client")
- * Dung khi can truy van DB tu phia trinh duyet.
+ * Browser Supabase client for Client Components ("use client").
+ * Use when querying Supabase directly from the browser.
  */
 export function createClient() {
   return createBrowserClient(

@@ -2,8 +2,8 @@
 import { cookies } from 'next/headers'
 
 /**
- * Supabase Client danh cho Server Components va Server Actions.
- * Doc cookie de xac thuc phien dang nhap (Auth session).
+ * Server Supabase client for Server Components and Server Actions.
+ * Reads request cookies to authenticate the current session.
  */
 export async function createClient() {
   const cookieStore = await cookies()
@@ -22,8 +22,8 @@ export async function createClient() {
               cookieStore.set(name, value, options)
             )
           } catch {
-            // Server Component goi setAll se bi ignore
-            // Middleware xu ly refresh token thay the
+            // Ignore setAll calls from Server Components;
+            // middleware handles session token refreshes instead.
           }
         },
       },

@@ -1,14 +1,14 @@
 ﻿/**
- * Format so tien sang dinh dang VND co dau phan cach.
- * Vi du: 100000 -> "100.000 d"
+ * Formats a numeric amount as a VND string with thousands separators.
+ * Example: 100000 -> "100.000 d"
  */
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('vi-VN').format(amount) + ' d'
 }
 
 /**
- * Format ngay thang sang dinh dang dd/mm/yyyy.
- * Vi du: "2026-08-20" -> "20/08/2026"
+ * Formats an ISO date string (yyyy-mm-dd) as dd/mm/yyyy.
+ * Example: "2026-08-20" -> "20/08/2026"
  */
 export function formatDate(dateStr: string): string {
   const [year, month, day] = dateStr.split('-')
@@ -16,7 +16,7 @@ export function formatDate(dateStr: string): string {
 }
 
 /**
- * Tinh so tien tuyet doi (bo dau am).
+ * Returns the absolute value of a numeric amount.
  */
 export function absoluteAmount(amount: number): number {
   return Math.abs(amount)
