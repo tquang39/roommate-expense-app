@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# personal notes, mentoring config & study materials
+/.agents/
+/learning/
+AGENTS.md
+CLAUDE.md
+docs/Instant ideas.md
+docs/Stages.txt
+docs/intern-mvp-blueprint.md
