@@ -1,7 +1,10 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 
 /** Matches an optional 4-digit numeric group PIN. */
 export const PIN_REGEX = /^\d{4}$/
+
+/** Cookie name prefix storing a verified group PIN session token. */
+export const GROUP_PIN_COOKIE_PREFIX = 'group_pin_'
 
 const SALT_BYTES = 16
 const KEY_BYTES = 32
@@ -32,4 +35,30 @@ export function verifyPin(pin: string, storedHash: string): boolean {
   if (storedKey.length !== derivedKey.length) return false
 
   return timingSafeEqual(storedKey, derivedKey)
+}
+
+/**
+ * Derives an HMAC-SHA256 session token bound to a group ID and its current PIN hash.
+ * Changing or removing the group's PIN automatically invalidates existing tokens.
+ */
+export function createPinSessionToken(groupId: string, pinHash: string): string {
+  return createHmac('sha256', pinHash).update(groupId).digest('hex')
+}
+
+/**
+ * Verifies a group PIN session token in constant time.
+ */
+export function verifyPinSessionToken(
+  groupId: string,
+  pinHash: string,
+  token: string | undefined
+): boolean {
+  if (!token) return false
+
+  const expectedHex = createPinSessionToken(groupId, pinHash)
+  const expectedBuf = Buffer.from(expectedHex, 'hex')
+  const providedBuf = Buffer.from(token, 'hex')
+  if (expectedBuf.length !== providedBuf.length) return false
+
+  return timingSafeEqual(expectedBuf, providedBuf)
 }
