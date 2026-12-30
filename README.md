@@ -1,36 +1,145 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Roommate Expense App (Sổ Chung)
 
-## Getting Started
+A mobile-first PWA for splitting shared household expenses, minimizing bank transfers with a **Hybrid Debt Simplifier (Bitmask DP + Greedy Fallback)**, ensuring atomic ledger writes via **PostgreSQL RPC transactions**, and generating pre-filled **VietQR Napas247** payment codes — with **zero login friction**.
 
-First, run the development server:
+> **Live Demo:** _Add your deployed Vercel URL here after deployment_
+> **Instant Sandbox:** Open `/demo` to explore the 5-person counterexample (`Greedy` vs. `Bitmask DP`) and sample VietQR flow directly in the browser without touching the production database.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Key Engineering Highlights
+
+### 1. Hybrid Debt Simplifier (`Bitmask DP` + `Greedy Fallback`)
+Standard greedy two-pointer simplification (`O(m log m)`) does not always minimize the number of bank transfers.
+
+For `m` members with non-zero balances, partitioning them into the maximum number `k` of disjoint zero-sum subsets yields the exact global minimum of `m - k` transfers.
+
+**Built-in Counterexample (in `/demo` and `calculator.test.ts`):**
+
+| Member | Net Balance (VND) |
+| :--- | ---: |
+| An | `-50,000` |
+| Bình | `-40,000` |
+| Chi | `-40,000` |
+| Dũng | `+80,000` |
+| Hùng | `+50,000` |
+
+| Strategy | Transfers | Count |
+| :--- | :--- | :---: |
+| **Greedy two-pointer** | `An → Dũng (50k)`, `Bình → Dũng (30k)`, `Bình → Hùng (10k)`, `Chi → Hùng (40k)` | **4** |
+| **Optimal Bitmask DP** | `{An, Hùng}` + `{Bình, Chi, Dũng}` → `An → Hùng (50k)`, `Bình → Dũng (40k)`, `Chi → Dũng (40k)` | **3** |
+
+- `m <= 15`: Runs Bitmask DP (`O(m · 2^m)`, `< 1ms` in JS using `number[]` to avoid `Int32Array` overflow on large VND totals).
+- `m > 15`: Automatically falls back to Greedy (`O(m log m)`).
+- Shares round **up** to the nearest `1,000 VND` (`Math.ceil`), crediting the payer with the sum of splits so group balances strictly satisfy `sum(balances) === 0`.
+
+### 2. Atomic PostgreSQL RPC Writes
+Multi-table bill creation (`expenses` → `expense_items` → `item_splits`) runs inside a single PL/pgSQL function (`public.create_expense_with_splits`) called via `supabase.rpc()`. Any failure rolls back the entire transaction atomically, preventing orphaned records and unbalanced ledgers.
+
+### 3. Capability URL Privacy & Server-Side PIN Gate
+Instead of exposing a global `SELECT * FROM groups` listing on the home page (which would leak roommates' names and bank details), the app uses a **Capability URL** model inspired by Spliit.app:
+
+- `/` lists only groups opened or created on the current device (`localStorage` synced via `useSyncExternalStore`).
+- Real groups live at unguessable UUID paths (`/groups/[id]`) with an optional **4-digit PIN** hashed using `scrypt` + per-group random salt.
+- PIN verification issues an `httpOnly` HMAC-SHA256 session cookie bound to the group's current `pin_hash` and gates data loading inside Next.js Server Components before querying member PII.
+
+### 4. VietQR Napas247 & Offline Snapshot
+- Generates dynamic VietQR QuickLink URLs pre-filled with bank code, account number, rounded transfer amount, and transfer note.
+- Persists the latest group dashboard snapshot to `localStorage` via `useOfflineSnapshot` so members can view balances and QR details while offline.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Home["Home (/) — localStorage"] -->|"1-Click"| Demo["Sandbox (/demo — in-memory)"]
+    Home -->|"Server Action"| Create["createGroup (scrypt PIN)"]
+    Home -->|"Recent UUID"| GroupPage["/groups/[id] (Server Component)"]
+    Create --> GroupPage
+    GroupPage -->|"If pin_hash set"| PinGate["PIN Gate (httpOnly HMAC cookie)"]
+    PinGate --> Dashboard["Group Dashboard + VietQR + Offline Snapshot"]
+    Dashboard -->|"New Expense"| Form["/groups/[id]/expenses/new"]
+    Form -->|"supabase.rpc()"| RPC["PostgreSQL ACID RPC (create_expense_with_splits)"]
+    RPC --> DB["Supabase PostgreSQL (FK B-Tree Indexes)"]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tech Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Framework:** Next.js 16 (App Router, Server Components, Server Actions), React 19, TypeScript 5
+- **Styling & Icons:** Tailwind CSS v4, Lucide React
+- **Database:** Supabase (PostgreSQL, PL/pgSQL RPC, `@supabase/ssr`)
+- **Testing:** Vitest (unit tests, counterexample proof, 100-case randomized invariant tests)
+- **Payments & PWA:** VietQR Napas247 QuickLink, Web App Manifest, GitHub Actions Keep-Alive
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Project Structure
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```text
+src/
+├── app/
+│   ├── actions/                # Server Actions (group creation, PIN, members, RPC expenses)
+│   ├── demo/                   # Isolated 1-Click Sandbox (/demo)
+│   ├── groups/[id]/            # Server-gated group dashboard & multi-item expense form
+│   ├── manifest.ts             # PWA Web App Manifest
+│   └── page.tsx                # Capability-URL home page (localStorage)
+├── components/
+│   ├── demo/                   # Sandbox client UI (Greedy vs Bitmask DP comparison)
+│   ├── expense/                # Multi-item flexible bill form
+│   └── group/                  # PIN gate, dashboard client, VietQR modal
+├── hooks/
+│   └── use-offline-snapshot.ts # Offline localStorage snapshot hook
+├── lib/
+│   ├── pin.ts                  # scrypt PIN hashing & HMAC session tokens
+│   ├── supabase/               # Browser and Server Supabase clients
+│   └── utils.ts                # VND currency & date formatters
+├── modules/settlement/
+│   ├── calculator.ts           # Pure domain engine (Hybrid Bitmask DP + Greedy + VietQR)
+│   └── calculator.test.ts      # Unit & invariant tests
+└── types/index.ts              # Shared database entity & UI types
+supabase/migrations/            # Incremental SQL migrations & atomic RPC
+.github/workflows/              # Scheduled Supabase keep-alive ping
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## Local Setup
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local` and fill in your Supabase credentials:
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. **Apply database schema:**
+   - Run the initial 7-table schema documented in [`docs/database-schema.md`](docs/database-schema.md) in the Supabase SQL Editor.
+   - Run [`supabase/migrations/20261225000000_decouple_users_pin_and_expense_rpc.sql`](supabase/migrations/20261225000000_decouple_users_pin_and_expense_rpc.sql).
+
+4. **Run the development server:**
+   ```bash
+   npm run dev
+   ```
+
+5. **Run verification checks:**
+   ```bash
+   npm test
+   npm run lint
+   npm run build
+   ```
+
+---
+
+## Preventing Supabase Free-Tier Auto-Pause
+
+The workflow in [`.github/workflows/supabase-keepalive.yml`](.github/workflows/supabase-keepalive.yml) pings the Supabase REST API every 3 days. Add these repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`

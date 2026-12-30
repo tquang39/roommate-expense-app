@@ -13,7 +13,6 @@ import {
   Plus,
   QrCode,
   Receipt,
-  Sparkles,
   UserPlus,
   Users,
   WifiOff,
@@ -296,23 +295,9 @@ export function GroupDashboardClient({
         <section className="mb-6">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-slate-900">
-              Gợi ý trả nợ tối ưu
+              Cần thanh toán
             </h2>
           </div>
-
-          {settlement.transactions.length > 0 && (
-            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-800">
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {settlement.algorithm === 'optimal' &&
-                settlement.savedTransactions > 0
-                  ? `Bitmask DP: rút gọn còn ${settlement.transactions.length} lệnh (tiết kiệm hơn Greedy ${settlement.savedTransactions} giao dịch)`
-                  : settlement.algorithm === 'optimal'
-                    ? `Bitmask DP tối ưu: ${settlement.transactions.length} lệnh chuyển khoản`
-                    : `Greedy fallback: ${settlement.transactions.length} lệnh chuyển khoản`}
-              </span>
-            </div>
-          )}
 
           {settlementError && (
             <div
@@ -329,7 +314,7 @@ export function GroupDashboardClient({
                 Cả nhóm đã sòng phẳng!
               </p>
               <p className="mt-1 text-xs text-emerald-700">
-                Hiện không có khoản nợ nào cần chuyển khoản.
+                Hiện không có khoản nào cần thanh toán.
               </p>
             </div>
           ) : (
@@ -366,7 +351,7 @@ export function GroupDashboardClient({
                       <button
                         type="button"
                         disabled={settlingKey !== null}
-                        title="Xác nhận đã nhận đủ tiền để trừ công nợ"
+                        title="Xác nhận đã nhận đủ tiền để cập nhật số dư"
                         onClick={() => handleConfirmSettlement(tx, txKey)}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
                       >
@@ -473,7 +458,7 @@ export function GroupDashboardClient({
                 Chưa có khoản chi nào
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Ghi hóa đơn đầu tiên để hệ thống tự tính số dư và tối ưu trả nợ.
+                Ghi hóa đơn đầu tiên để hệ thống tự tính số dư và khoản cần thanh toán.
               </p>
               <Link
                 href={`/groups/${group.id}/expenses/new`}

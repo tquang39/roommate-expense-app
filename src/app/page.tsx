@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Lock,
   Plus,
-  ShieldCheck,
   Sparkles,
   Trash2,
   Users,
@@ -140,11 +139,10 @@ export default function HomePage() {
             <span>Chia tiền phòng trọ &amp; nhóm bạn</span>
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            Chia Tiền Phòng
+            Sổ Chung
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-            Tối ưu giao dịch chuyển khoản bằng Bitmask DP, tạo mã VietQR nhanh
-            và không cần đăng ký tài khoản.
+            Cùng chia sẻ, cùng thoải mái.
           </p>
         </header>
 
@@ -158,14 +156,14 @@ export default function HomePage() {
               <div>
                 <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium backdrop-blur-sm">
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>1-Click Sandbox</span>
+                  <span>Dùng thử nhanh</span>
                 </div>
                 <h2 className="text-lg font-semibold leading-snug">
-                  Trải nghiệm Phòng Trọ Mẫu
+                  Xem nhóm mẫu
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-emerald-50/90">
-                  Xem so sánh Greedy vs. Bitmask DP trên kịch bản nợ chéo 5
-                  người và quét thử VietQR mẫu. Dữ liệu cô lập trên trình duyệt.
+                  Xem thử cách chia tiền cho nhóm 5 người và quét mã VietQR mẫu
+                  — không cần tạo nhóm.
                 </p>
               </div>
               <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition group-hover:translate-x-0.5 group-hover:bg-white/30">
@@ -179,7 +177,7 @@ export default function HomePage() {
         <section>
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-slate-900">
-              Nhóm đã mở trên thiết bị này
+              Nhóm của bạn
             </h2>
             <button
               type="button"
@@ -194,15 +192,6 @@ export default function HomePage() {
             </button>
           </div>
 
-          <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-            <p className="leading-relaxed">
-              Mỗi nhóm có đường link bí mật (UUID) riêng và tùy chọn mã PIN 4
-              số. Chỉ các nhóm bạn đã tạo hoặc mở trên thiết bị này mới hiển thị
-              ở đây.
-            </p>
-          </div>
-
           {!isLoaded ? (
             <div className="space-y-3" aria-label="Đang tải danh sách nhóm">
               <div className="h-[74px] animate-pulse rounded-2xl border border-slate-200 bg-white" />
@@ -214,7 +203,7 @@ export default function HomePage() {
                 <Users className="h-5 w-5" />
               </div>
               <p className="text-sm font-medium text-slate-800">
-                Chưa có nhóm nào trên thiết bị này
+                Chưa có nhóm nào
               </p>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">
                 Tạo nhóm mới hoặc mở đường link mời từ bạn cùng phòng để bắt đầu
@@ -237,7 +226,7 @@ export default function HomePage() {
                         {group.name}
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Bấm để xem sổ chi tiêu &amp; gợi ý trả nợ
+                        Bấm để xem sổ chi tiêu &amp; mục cần thanh toán
                       </p>
                     </div>
                     <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600" />
