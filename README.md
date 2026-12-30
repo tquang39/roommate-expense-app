@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/assets/readme-banner.svg" alt="Sổ Chung — Cùng chia sẻ, cùng thoải mái." width="100%" />
+</p>
+
 # Roommate Expense App (Sổ Chung)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
