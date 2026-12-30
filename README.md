@@ -1,5 +1,14 @@
 # Roommate Expense App (Sổ Chung)
 
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+
 A mobile-first PWA for splitting shared household expenses, minimizing bank transfers with a **Hybrid Debt Simplifier (Bitmask DP + Greedy Fallback)**, ensuring atomic ledger writes via **PostgreSQL RPC transactions**, and generating pre-filled **VietQR Napas247** payment codes — with **zero login friction**.
 
 > **Live Demo:** _Add your deployed Vercel URL here after deployment_
@@ -143,3 +152,9 @@ The workflow in [`.github/workflows/supabase-keepalive.yml`](.github/workflows/s
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+---
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
