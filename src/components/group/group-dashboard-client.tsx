@@ -26,7 +26,15 @@ import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { LinkPendingIcon } from '@/components/ui/link-pending-icon'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { HybridSettlementResult } from '@/modules/settlement/calculator'
-import type { DebtTransaction, MemberBalance, RecentGroup, User } from '@/types'
+import type {
+  DebtTransaction,
+  ExpenseWithDetails,
+  MemberBalance,
+  RecentGroup,
+  User,
+} from '@/types'
+
+export type { ExpenseWithDetails }
 
 gsap.registerPlugin(Flip, useGSAP)
 
@@ -35,16 +43,6 @@ const VietQrModal = dynamic(
     import('@/components/group/vietqr-modal').then((mod) => mod.VietQrModal),
   { ssr: false }
 )
-
-export interface ExpenseWithDetails {
-  id: string
-  title: string
-  total_amount: number
-  expense_date: string
-  paid_by: string
-  payer_name: string
-  item_count: number
-}
 
 export interface GroupDashboardData {
   group: { id: string; name: string; hasPin: boolean }

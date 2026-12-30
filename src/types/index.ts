@@ -89,3 +89,30 @@ export interface RecentGroup {
   name: string
   visited_at: string
 }
+
+/** Per-member split breakdown inside an expense item */
+export interface ExpenseSplitDetail {
+  user_id: string
+  user_name: string
+  amount_owed: number
+}
+
+/** Single line item inside an expense with its split breakdown */
+export interface ExpenseItemDetail {
+  id: string
+  name: string
+  amount: number
+  splits: ExpenseSplitDetail[]
+}
+
+/** Expense summary with itemized breakdown for dashboard and detail sheet */
+export interface ExpenseWithDetails {
+  id: string
+  title: string
+  total_amount: number
+  expense_date: string
+  paid_by: string
+  payer_name: string
+  item_count: number
+  items?: ExpenseItemDetail[]
+}

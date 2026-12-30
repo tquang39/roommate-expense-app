@@ -14,10 +14,13 @@ import {
 import { PinGate } from '@/components/group/pin-gate'
 import {
   GroupDashboardClient,
-  type ExpenseWithDetails,
   type GroupDashboardData,
 } from '@/components/group/group-dashboard-client'
-import type { User } from '@/types'
+import type {
+  ExpenseItemDetail,
+  ExpenseWithDetails,
+  User,
+} from '@/types'
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -34,6 +37,8 @@ interface ItemSplitRow {
 
 interface ExpenseItemRow {
   id: string
+  name: string
+  amount: number
   item_splits: ItemSplitRow[] | null
 }
 
@@ -74,7 +79,7 @@ export default async function GroupDetailPage({
     supabase
       .from('expenses')
       .select(
-        'id, title, total_amount, expense_date, paid_by, expense_items(id, item_splits(user_id, amount_owed))'
+        'id, title, total_amount, expense_date, paid_by, expense_items(id, name, amount, item_splits(user_id, amount_owed))'
       )
       .eq('group_id', id)
       .order('expense_date', { ascending: false })
@@ -124,15 +129,29 @@ export default async function GroupDetailPage({
   const balances = calculateMemberBalances(members, expenseInputs, settlements)
   const settlement = solveDebtsHybrid(balances)
 
-  const expenses: ExpenseWithDetails[] = expenseRows.map((exp) => ({
-    id: exp.id,
-    title: exp.title,
-    total_amount: Number(exp.total_amount),
-    expense_date: exp.expense_date,
-    paid_by: exp.paid_by,
-    payer_name: userNameById.get(exp.paid_by) ?? 'Thành viên',
-    item_count: (exp.expense_items ?? []).length,
-  }))
+  const expenses: ExpenseWithDetails[] = expenseRows.map((exp) => {
+    const items: ExpenseItemDetail[] = (exp.expense_items ?? []).map((item) => ({
+      id: item.id,
+      name: item.name,
+      amount: Number(item.amount),
+      splits: (item.item_splits ?? []).map((split) => ({
+        user_id: split.user_id,
+        user_name: userNameById.get(split.user_id) ?? 'Thành viên',
+        amount_owed: Number(split.amount_owed),
+      })),
+    }))
+
+    return {
+      id: exp.id,
+      title: exp.title,
+      total_amount: Number(exp.total_amount),
+      expense_date: exp.expense_date,
+      paid_by: exp.paid_by,
+      payer_name: userNameById.get(exp.paid_by) ?? 'Thành viên',
+      item_count: items.length,
+      items,
+    }
+  })
 
   const confirmedSettlementCount = settlements.filter((s) => s.is_paid).length
 
