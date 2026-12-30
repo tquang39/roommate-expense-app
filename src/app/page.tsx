@@ -6,6 +6,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import { ArrowRight, ChevronRight, Lock, Plus, Trash2, Users } from 'lucide-react'
 import { createGroup } from '@/app/actions/group'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { LinkPendingIcon } from '@/components/ui/link-pending-icon'
 import type { RecentGroup } from '@/types'
 
 const RECENT_GROUPS_KEY = 'roommate_recent_groups'
@@ -203,7 +204,12 @@ export default function HomePage() {
                         Xem sổ chi tiêu và mục cần thanh toán
                       </p>
                     </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a29e] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--sc-accent)]" />
+                    <LinkPendingIcon
+                      fallback={
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a29e] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--sc-accent)]" />
+                      }
+                      spinnerClassName="h-4 w-4 shrink-0 text-[var(--sc-accent)]"
+                    />
                   </Link>
                   <button
                     type="button"

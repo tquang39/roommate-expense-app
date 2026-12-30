@@ -22,6 +22,7 @@ import { addGroupMember } from '@/app/actions/group'
 import { confirmSettlement } from '@/app/actions/expense'
 import { useOfflineSnapshot } from '@/hooks/use-offline-snapshot'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { LinkPendingIcon } from '@/components/ui/link-pending-icon'
 import { VietQrModal } from '@/components/group/vietqr-modal'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { HybridSettlementResult } from '@/modules/settlement/calculator'
@@ -564,7 +565,10 @@ export function GroupDashboardClient({
             href={`/groups/${group.id}/expenses/new`}
             className="tactile-press flex w-full items-center justify-center gap-2 rounded-full bg-[var(--sc-accent)] px-5 py-3 text-[14.5px] font-semibold text-white hover:bg-[var(--sc-accent-hover)]"
           >
-            <Plus className="h-4 w-4" />
+            <LinkPendingIcon
+              fallback={<Plus className="h-4 w-4" />}
+              spinnerClassName="h-4 w-4"
+            />
             <span>Thêm khoản chi</span>
           </Link>
         </div>
