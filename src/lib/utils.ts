@@ -1,9 +1,9 @@
 ﻿/**
  * Formats a numeric amount as a VND string with thousands separators.
- * Example: 100000 -> "100.000 d"
+ * Example: 100000 -> "100.000 ₫"
  */
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('vi-VN').format(amount) + ' d'
+  return new Intl.NumberFormat('vi-VN').format(amount) + '\u00A0₫'
 }
 
 /**

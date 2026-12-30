@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
       'Ứng dụng chia tiền phòng trọ, rút gọn số lệnh chuyển khoản và hỗ trợ VietQR Napas247.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#f8fafc',
+    background_color: '#faf9f7',
     theme_color: '#059669',
     icons: [
       {
