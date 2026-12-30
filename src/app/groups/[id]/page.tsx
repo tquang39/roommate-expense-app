@@ -28,15 +28,12 @@ interface MemberRow {
 }
 
 interface ItemSplitRow {
-  id: string
   user_id: string
   amount_owed: number
 }
 
 interface ExpenseItemRow {
   id: string
-  name: string
-  amount: number
   item_splits: ItemSplitRow[] | null
 }
 
@@ -61,13 +58,34 @@ export default async function GroupDetailPage({
 
   const supabase = await createClient()
 
-  // fetch only minimal metadata first so locked groups never leak member pii
-  const { data: group, error: groupError } = await supabase
-    .from('groups')
-    .select('id, name, pin_hash')
-    .eq('id', id)
-    .single()
+  // fetch group metadata and detail tables in one parallel round-trip;
+  // locked groups return <PinGate /> on the server so no member/expense pii is sent to the client
+  const [groupRes, membersRes, expensesRes, settlementsRes] = await Promise.all([
+    supabase
+      .from('groups')
+      .select('id, name, pin_hash')
+      .eq('id', id)
+      .single(),
+    supabase
+      .from('group_members')
+      .select('user_id, users(*)')
+      .eq('group_id', id)
+      .order('joined_at', { ascending: true }),
+    supabase
+      .from('expenses')
+      .select(
+        'id, title, total_amount, expense_date, paid_by, expense_items(id, item_splits(user_id, amount_owed))'
+      )
+      .eq('group_id', id)
+      .order('expense_date', { ascending: false })
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('settlements')
+      .select('from_user, to_user, amount, is_paid')
+      .eq('group_id', id),
+  ])
 
+  const { data: group, error: groupError } = groupRes
   if (groupError || !group) {
     notFound()
   }
@@ -80,27 +98,6 @@ export default async function GroupDetailPage({
       return <PinGate groupId={group.id} groupName={group.name} />
     }
   }
-
-  // fetch members, expenses (with items and splits), and settlements in parallel
-  const [membersRes, expensesRes, settlementsRes] = await Promise.all([
-    supabase
-      .from('group_members')
-      .select('user_id, users(*)')
-      .eq('group_id', id)
-      .order('joined_at', { ascending: true }),
-    supabase
-      .from('expenses')
-      .select(
-        'id, title, total_amount, expense_date, paid_by, expense_items(id, name, amount, item_splits(id, user_id, amount_owed))'
-      )
-      .eq('group_id', id)
-      .order('expense_date', { ascending: false })
-      .order('created_at', { ascending: false }),
-    supabase
-      .from('settlements')
-      .select('from_user, to_user, amount, is_paid')
-      .eq('group_id', id),
-  ])
 
   const memberRows = (membersRes.data ?? []) as unknown as MemberRow[]
   const members: User[] = memberRows

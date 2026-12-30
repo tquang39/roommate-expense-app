@@ -28,12 +28,21 @@ export default async function NewExpensePage({
 
   const supabase = await createClient()
 
-  const { data: group, error: groupError } = await supabase
-    .from('groups')
-    .select('id, name, pin_hash')
-    .eq('id', id)
-    .single()
+  // fetch group metadata and members in parallel; locked groups redirect on the server before exposing member list
+  const [groupRes, membersRes] = await Promise.all([
+    supabase
+      .from('groups')
+      .select('id, name, pin_hash')
+      .eq('id', id)
+      .single(),
+    supabase
+      .from('group_members')
+      .select('user_id, users(*)')
+      .eq('group_id', id)
+      .order('joined_at', { ascending: true }),
+  ])
 
+  const { data: group, error: groupError } = groupRes
   if (groupError || !group) {
     notFound()
   }
@@ -47,13 +56,7 @@ export default async function NewExpensePage({
     }
   }
 
-  const { data: memberRows } = await supabase
-    .from('group_members')
-    .select('user_id, users(*)')
-    .eq('group_id', id)
-    .order('joined_at', { ascending: true })
-
-  const members: User[] = ((memberRows ?? []) as unknown as MemberRow[])
+  const members: User[] = ((membersRes.data ?? []) as unknown as MemberRow[])
     .map((row) => (Array.isArray(row.users) ? row.users[0] : row.users))
     .filter((user): user is User => Boolean(user))
 
