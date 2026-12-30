@@ -1,7 +1,7 @@
 ﻿// =============================================================================
-// CORE ENTITY TYPES — Khop voi 7 bang CSDL Supabase
-// Day la noi duy nhat dinh nghia type cho cac entity dung chung.
-// Module-specific types (neu co) nam trong tung module/types.ts rieng.
+// CORE ENTITY TYPES — Matches the 7 Supabase database tables
+// Single source of truth for shared domain entity types.
+// Module-specific types live in their respective module/types.ts files.
 // =============================================================================
 
 export interface User {
@@ -13,6 +13,7 @@ export interface User {
   bank_holder_name?: string | null
   avatar_url?: string | null
   created_at: string
+  auth_id?: string | null
 }
 
 export interface Group {
@@ -20,6 +21,7 @@ export interface Group {
   name: string
   created_by: string | null
   created_at: string
+  pin_hash?: string | null
 }
 
 export interface GroupMember {
@@ -65,18 +67,25 @@ export interface Settlement {
 }
 
 // =============================================================================
-// COMPOSITE TYPES — Dung cho UI, ket hop nhieu bang
+// COMPOSITE TYPES — Combined shapes used by the UI and settlement engine
 // =============================================================================
 
-/** Net balance cua mot thanh vien trong nhom */
+/** Net balance of a single member within a group */
 export interface MemberBalance {
   user: User
-  balance: number  // Duong = chu no, Am = nguoi no
+  balance: number // Positive = creditor, Negative = debtor
 }
 
-/** Giao dich tra no toi gian (output cua calculator.ts) */
+/** Minimal debt transfer recommendation (output of calculator.ts) */
 export interface DebtTransaction {
   from: User
   to: User
   amount: number
+}
+
+/** Recently visited group entry stored in browser localStorage */
+export interface RecentGroup {
+  id: string
+  name: string
+  visited_at: string
 }
