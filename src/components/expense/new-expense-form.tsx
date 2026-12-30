@@ -169,20 +169,21 @@ export function NewExpenseForm({
 
   if (members.length === 0) {
     return (
-      <main className="mx-auto max-w-md px-4 py-12 text-slate-900">
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+      <main className="mx-auto max-w-md bg-[var(--sc-bg)] px-5 py-12 text-[var(--sc-ink)]">
+        <div className="rounded-2xl border border-dashed border-[#d6d3d1] bg-[var(--sc-surface)] px-6 py-10 text-center">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sc-muted-bg)] text-[var(--sc-ink-muted)]">
             <Users className="h-5 w-5" />
           </div>
-          <h1 className="text-base font-semibold text-slate-900">
+          <h1 className="text-base font-semibold text-[var(--sc-ink)]">
             Chưa có thành viên trong nhóm
           </h1>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            Hãy quay lại trang nhóm và thêm thành viên trước khi tạo hóa đơn chia tiền.
+          <p className="mt-1 text-xs leading-relaxed text-[var(--sc-ink-muted)]">
+            Hãy quay lại trang nhóm và thêm thành viên trước khi tạo hóa đơn
+            chia tiền.
           </p>
           <Link
             href={`/groups/${groupId}`}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+            className="tactile-press mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[var(--sc-ink)] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#292524]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Quay lại {groupName}</span>
@@ -207,264 +208,263 @@ export function NewExpenseForm({
   }, 0)
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto max-w-md px-4 pb-24 pt-6">
-        <header className="mb-5">
-          <Link
-            href={`/groups/${groupId}`}
-            className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Quay lại {groupName}</span>
-          </Link>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Thêm khoản chi mới
-          </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Hỗ trợ chia hóa đơn nhiều món linh hoạt, tự động làm tròn lên
-            1.000đ mỗi phần.
-          </p>
-        </header>
+    <main className="min-h-screen bg-[var(--sc-bg)] text-[var(--sc-ink)]">
+      <form onSubmit={handleSubmitExpense}>
+        <div className="mx-auto max-w-md px-5 pb-44 pt-6">
+          <header className="mb-6">
+            <Link
+              href={`/groups/${groupId}`}
+              className="tactile-press mb-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sc-border)] bg-[var(--sc-surface)] text-[var(--sc-ink)] hover:border-[#d6d3d1]"
+              aria-label={`Quay lại ${groupName}`}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <h1 className="text-2xl font-bold tracking-[-0.025em] text-[var(--sc-ink)]">
+              Thêm khoản chi
+            </h1>
+            <p className="mt-1 text-xs text-[var(--sc-ink-muted)]">
+              {groupName} · Tự làm tròn lên 1.000&nbsp;₫ mỗi phần
+            </p>
+          </header>
 
-        <form onSubmit={handleSubmitExpense} className="space-y-5">
-          {/* General Bill Metadata */}
-          <section className="space-y-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div>
-              <label
-                htmlFor="expense-title"
-                className="mb-1 block text-xs font-medium text-slate-700"
-              >
-                Tên hóa đơn <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="expense-title"
-                type="text"
-                required
-                maxLength={255}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ví dụ: Đi WinMart, Tiền điện tháng 12..."
-                disabled={isSubmitting}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-5">
+            {/* General Bill Metadata */}
+            <section className="space-y-3.5 rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)] p-4">
               <div>
                 <label
-                  htmlFor="paid-by"
-                  className="mb-1 block text-xs font-medium text-slate-700"
+                  htmlFor="expense-title"
+                  className="mb-1 block text-xs font-medium text-[var(--sc-ink-subtle)]"
                 >
-                  Người trả tiền <span className="text-red-500">*</span>
-                </label>
-                <select
-                  id="paid-by"
-                  required
-                  value={paidBy}
-                  onChange={(e) => setPaidBy(e.target.value)}
-                  disabled={isSubmitting}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50"
-                >
-                  {members.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="expense-date"
-                  className="mb-1 block text-xs font-medium text-slate-700"
-                >
-                  Ngày chi
+                  Tên hóa đơn <span className="text-[var(--sc-danger)]">*</span>
                 </label>
                 <input
-                  id="expense-date"
-                  type="date"
-                  value={expenseDate}
-                  onChange={(e) => setExpenseDate(e.target.value)}
+                  id="expense-title"
+                  type="text"
+                  required
+                  maxLength={255}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Ví dụ: Đi WinMart, Tiền điện tháng 12..."
                   disabled={isSubmitting}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50"
+                  className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-sm text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
                 />
               </div>
-            </div>
-          </section>
 
-          {/* Bill Line Items */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Chi tiết các mục ({items.length})
-              </h2>
-              <button
-                type="button"
-                onClick={handleAddItem}
-                disabled={isSubmitting}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-50 disabled:opacity-50"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Thêm mục</span>
-              </button>
-            </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="paid-by"
+                    className="mb-1 block text-xs font-medium text-[var(--sc-ink-subtle)]"
+                  >
+                    Người trả <span className="text-[var(--sc-danger)]">*</span>
+                  </label>
+                  <select
+                    id="paid-by"
+                    required
+                    value={paidBy}
+                    onChange={(e) => setPaidBy(e.target.value)}
+                    disabled={isSubmitting}
+                    className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3 py-2.5 text-sm text-[var(--sc-ink)] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+                  >
+                    {members.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            {items.map((item, idx) => {
-              const amountNum = Number(item.amount)
-              const hasValidPreview =
-                Number.isFinite(amountNum) &&
-                amountNum > 0 &&
-                item.participantIds.length > 0
-              const sharePerPerson = hasValidPreview
-                ? calculateSplitAmount(amountNum, item.participantIds.length)
-                : 0
+                <div>
+                  <label
+                    htmlFor="expense-date"
+                    className="mb-1 block text-xs font-medium text-[var(--sc-ink-subtle)]"
+                  >
+                    Ngày chi
+                  </label>
+                  <input
+                    id="expense-date"
+                    type="date"
+                    value={expenseDate}
+                    onChange={(e) => setExpenseDate(e.target.value)}
+                    disabled={isSubmitting}
+                    className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3 py-2.5 text-sm tabular-nums text-[var(--sc-ink)] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+                  />
+                </div>
+              </div>
+            </section>
 
-              return (
-                <div
-                  key={item.id}
-                  className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+            {/* Bill Line Items */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[13px] font-semibold text-[var(--sc-ink-muted)]">
+                  Chi tiết các mục ({items.length})
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleAddItem}
+                  disabled={isSubmitting}
+                  className="tactile-press inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--sc-border)] bg-[var(--sc-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--sc-accent)] hover:border-[#a7f3d0] hover:bg-[var(--sc-accent-soft)] disabled:opacity-50"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-500">
-                      Mục #{idx + 1}
-                    </span>
-                    {items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItem(item.id)}
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm mục</span>
+                </button>
+              </div>
+
+              {items.map((item, idx) => {
+                const amountNum = Number(item.amount)
+                const hasValidPreview =
+                  Number.isFinite(amountNum) &&
+                  amountNum > 0 &&
+                  item.participantIds.length > 0
+                const sharePerPerson = hasValidPreview
+                  ? calculateSplitAmount(amountNum, item.participantIds.length)
+                  : 0
+
+                return (
+                  <div
+                    key={item.id}
+                    className="space-y-3 rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)] p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[var(--sc-ink-muted)]">
+                        Mục {idx + 1}
+                      </span>
+                      {items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(item.id)}
+                          disabled={isSubmitting}
+                          aria-label={`Xóa mục ${idx + 1}`}
+                          className="tactile-press inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs text-[#a8a29e] hover:bg-[var(--sc-danger-soft)] hover:text-[var(--sc-danger)] disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Xóa</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) =>
+                          handleUpdateItem(item.id, 'name', e.target.value)
+                        }
+                        placeholder={
+                          items.length === 1
+                            ? 'Tên mục (trống = tên hóa đơn)'
+                            : 'Tên món (VD: Dầu ăn)'
+                        }
                         disabled={isSubmitting}
-                        aria-label={`Xóa mục ${idx + 1}`}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Xóa</span>
-                      </button>
+                        className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3 py-2.5 text-sm text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        step="1"
+                        inputMode="numeric"
+                        required
+                        value={item.amount}
+                        onChange={(e) =>
+                          handleUpdateItem(item.id, 'amount', e.target.value)
+                        }
+                        placeholder="Số tiền (₫)"
+                        disabled={isSubmitting}
+                        className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3 py-2.5 text-sm tabular-nums text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="text-[11.5px] font-medium text-[var(--sc-ink-muted)]">
+                          Chia cho ({item.participantIds.length}/{members.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectAllParticipants(item.id)}
+                          disabled={isSubmitting}
+                          className="cursor-pointer text-[11.5px] font-semibold text-[var(--sc-accent)] hover:underline disabled:opacity-50"
+                        >
+                          Chọn tất cả
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {members.map((member) => {
+                          const selected = item.participantIds.includes(member.id)
+                          return (
+                            <button
+                              key={member.id}
+                              type="button"
+                              onClick={() =>
+                                handleToggleParticipant(item.id, member.id)
+                              }
+                              disabled={isSubmitting}
+                              className={`tactile-press cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium disabled:opacity-50 ${
+                                selected
+                                  ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)] text-white'
+                                  : 'border-[var(--sc-border)] bg-[var(--sc-bg)] text-[var(--sc-ink-subtle)] hover:border-[#d6d3d1]'
+                              }`}
+                            >
+                              {member.name}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {hasValidPreview && (
+                      <div className="rounded-xl bg-[var(--sc-accent-soft)] px-3 py-2 text-xs text-[#047857]">
+                        Mỗi người chịu{' '}
+                        <span className="font-bold tabular-nums">
+                          {formatCurrency(sharePerPerson)}
+                        </span>{' '}
+                        <span className="opacity-85 tabular-nums">
+                          (tổng: {formatCurrency(sharePerPerson * item.participantIds.length)})
+                        </span>
+                      </div>
                     )}
                   </div>
+                )
+              })}
+            </section>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) =>
-                        handleUpdateItem(item.id, 'name', e.target.value)
-                      }
-                      placeholder={
-                        items.length === 1
-                          ? 'Tên mục (để trống = tên hóa đơn)'
-                          : 'Tên món (VD: Dầu ăn)'
-                      }
-                      disabled={isSubmitting}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50"
-                    />
-                    <input
-                      type="number"
-                      min={1}
-                      step="1"
-                      inputMode="numeric"
-                      required
-                      value={item.amount}
-                      onChange={(e) =>
-                        handleUpdateItem(item.id, 'amount', e.target.value)
-                      }
-                      placeholder="Số tiền (VNĐ)"
-                      disabled={isSubmitting}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50"
-                    />
-                  </div>
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-[var(--sc-danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--sc-danger)]"
+              >
+                {formError}
+              </div>
+            )}
+          </div>
+        </div>
 
-                  <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-slate-600">
-                        Chia cho ({item.participantIds.length}/{members.length})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectAllParticipants(item.id)}
-                        disabled={isSubmitting}
-                        className="cursor-pointer text-[11px] font-medium text-emerald-700 hover:underline disabled:opacity-50"
-                      >
-                        Chọn tất cả
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {members.map((member) => {
-                        const selected = item.participantIds.includes(member.id)
-                        return (
-                          <button
-                            key={member.id}
-                            type="button"
-                            onClick={() =>
-                              handleToggleParticipant(item.id, member.id)
-                            }
-                            disabled={isSubmitting}
-                            className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition disabled:opacity-50 ${
-                              selected
-                                ? 'border-emerald-600 bg-emerald-600 text-white'
-                                : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300'
-                            }`}
-                          >
-                            {member.name}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  {hasValidPreview && (
-                    <div className="rounded-xl bg-emerald-50/70 px-3 py-2 text-xs text-emerald-800">
-                      Mỗi người chịu{' '}
-                      <span className="font-bold">
-                        {formatCurrency(sharePerPerson)}
-                      </span>{' '}
-                      <span className="text-emerald-700">
-                        (tổng làm tròn:{' '}
-                        {formatCurrency(
-                          sharePerPerson * item.participantIds.length
-                        )}
-                        )
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </section>
-
-          {/* Summary Card */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-600">Tổng hóa đơn gốc</span>
-              <span className="font-bold text-slate-900">
+        {/* Sticky frosted liquid-glass total + submit bar */}
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-5">
+          <div className="liquid-glass-surface pointer-events-auto w-full max-w-[390px] rounded-[26px] p-3.5">
+            <div className="mb-2.5 flex items-baseline justify-between px-1">
+              <div className="text-xs text-[var(--sc-ink-muted)]">
+                Tổng hóa đơn
+                {totalRoundedSplits > totalBillAmount && (
+                  <span className="ml-1.5 text-[11px] text-[#047857] tabular-nums">
+                    (sau làm tròn: {formatCurrency(totalRoundedSplits)})
+                  </span>
+                )}
+              </div>
+              <span className="text-lg font-bold text-[var(--sc-ink)] tabular-nums">
                 {formatCurrency(totalBillAmount)}
               </span>
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
-              <span>Tổng phần chia (làm tròn lên 1.000đ)</span>
-              <span className="font-semibold text-emerald-700">
-                {formatCurrency(totalRoundedSplits)}
-              </span>
-            </div>
-          </section>
-
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="tactile-press w-full cursor-pointer rounded-full bg-[var(--sc-accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--sc-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {formError}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full cursor-pointer rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting ? 'Đang lưu giao dịch...' : 'Lưu khoản chi'}
-          </button>
-        </form>
-      </div>
+              {isSubmitting ? 'Đang lưu...' : 'Lưu khoản chi'}
+            </button>
+          </div>
+        </div>
+      </form>
     </main>
   )
 }

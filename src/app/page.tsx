@@ -3,16 +3,9 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useSyncExternalStore } from 'react'
-import {
-  ArrowRight,
-  Lock,
-  Plus,
-  Sparkles,
-  Trash2,
-  Users,
-  X,
-} from 'lucide-react'
+import { ArrowRight, ChevronRight, Lock, Plus, Trash2, Users } from 'lucide-react'
 import { createGroup } from '@/app/actions/group'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import type { RecentGroup } from '@/types'
 
 const RECENT_GROUPS_KEY = 'roommate_recent_groups'
@@ -130,113 +123,94 @@ export default function HomePage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto max-w-md px-4 pb-16 pt-8">
-        {/* Header */}
-        <header className="mb-6">
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-800">
-            <Users className="h-3.5 w-3.5" />
-            <span>Chia tiền phòng trọ &amp; nhóm bạn</span>
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+    <main className="min-h-screen bg-[var(--sc-bg)] text-[var(--sc-ink)]">
+      <div className="mx-auto max-w-md px-5 pb-32 pt-12">
+        {/* Minimal header without eyebrow pill */}
+        <header className="mb-8">
+          <h1 className="text-[32px] font-bold leading-tight tracking-[-0.03em] text-[var(--sc-ink)]">
             Sổ Chung
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+          <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--sc-ink-muted)]">
             Cùng chia sẻ, cùng thoải mái.
           </p>
         </header>
 
-        {/* 1-Click Sandbox Card */}
+        {/* Quiet sample group row */}
         <section className="mb-8">
           <Link
             href="/demo"
-            className="group relative block overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 p-5 text-white shadow-md transition hover:shadow-lg"
+            className="tactile-press group flex items-center justify-between gap-3 rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)] px-4 py-3.5 hover:border-[#d6d3d1]"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium backdrop-blur-sm">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>Dùng thử nhanh</span>
-                </div>
-                <h2 className="text-lg font-semibold leading-snug">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]">
+                <ArrowRight className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-semibold text-[var(--sc-ink)]">
                   Xem nhóm mẫu
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-emerald-50/90">
-                  Xem thử cách chia tiền cho nhóm 5 người và quét mã VietQR mẫu
-                  — không cần tạo nhóm.
+                <p className="truncate text-[12.5px] text-[var(--sc-ink-muted)]">
+                  Thử chia tiền 5 người và quét mã VietQR
                 </p>
               </div>
-              <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition group-hover:translate-x-0.5 group-hover:bg-white/30">
-                <ArrowRight className="h-4 w-4" />
-              </span>
             </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a29e] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--sc-ink)]" />
           </Link>
         </section>
 
-        {/* Recent Groups Section */}
+        {/* Recent groups in a single flat hairline-divided card */}
         <section>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-slate-900">
-              Nhóm của bạn
-            </h2>
-            <button
-              type="button"
-              onClick={() => {
-                setFormError(null)
-                setIsModalOpen(true)
-              }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-slate-800"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Tạo nhóm mới</span>
-            </button>
-          </div>
+          <h2 className="mb-2.5 text-[13px] font-semibold text-[var(--sc-ink-muted)]">
+            Nhóm của bạn
+          </h2>
 
           {!isLoaded ? (
-            <div className="space-y-3" aria-label="Đang tải danh sách nhóm">
-              <div className="h-[74px] animate-pulse rounded-2xl border border-slate-200 bg-white" />
-              <div className="h-[74px] animate-pulse rounded-2xl border border-slate-200 bg-white" />
+            <div
+              className="divide-y divide-[var(--sc-border)] overflow-hidden rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)]"
+              aria-label="Đang tải danh sách nhóm"
+            >
+              <div className="h-[72px] animate-pulse bg-[#f5f5f4]/60" />
+              <div className="h-[72px] animate-pulse bg-[#f5f5f4]/40" />
             </div>
           ) : recentGroups.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+            <div className="rounded-2xl border border-dashed border-[#d6d3d1] bg-[var(--sc-surface)] px-6 py-12 text-center">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--sc-muted-bg)] text-[var(--sc-ink-muted)]">
                 <Users className="h-5 w-5" />
               </div>
-              <p className="text-sm font-medium text-slate-800">
+              <p className="text-sm font-semibold text-[var(--sc-ink)]">
                 Chưa có nhóm nào
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Tạo nhóm mới hoặc mở đường link mời từ bạn cùng phòng để bắt đầu
-                theo dõi chi tiêu.
+              <p className="mt-1 text-xs leading-relaxed text-[var(--sc-ink-muted)]">
+                Bấm nút Tạo nhóm bên dưới hoặc mở link mời từ bạn cùng phòng.
               </p>
             </div>
           ) : (
-            <ul className="space-y-3">
+            <ul className="divide-y divide-[var(--sc-border)] overflow-hidden rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)]">
               {recentGroups.map((group) => (
                 <li
                   key={group.id}
-                  className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm transition hover:border-emerald-200 hover:shadow-md"
+                  className="flex items-center gap-1 pr-2 transition-colors duration-150 hover:bg-[#faf9f7]"
                 >
                   <Link
                     href={`/groups/${group.id}`}
-                    className="group flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl p-2"
+                    className="tactile-press group flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-4"
                   >
                     <div className="min-w-0">
-                      <h3 className="truncate font-semibold text-slate-900 transition group-hover:text-emerald-700">
+                      <h3 className="truncate text-[15.5px] font-semibold text-[var(--sc-ink)]">
                         {group.name}
                       </h3>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        Bấm để xem sổ chi tiêu &amp; mục cần thanh toán
+                      <p className="mt-0.5 text-xs text-[var(--sc-ink-muted)]">
+                        Xem sổ chi tiêu và mục cần thanh toán
                       </p>
                     </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a29e] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--sc-accent)]" />
                   </Link>
                   <button
                     type="button"
                     onClick={() => handleRemoveRecentGroup(group.id)}
                     aria-label={`Xóa nhóm ${group.name} khỏi thiết bị`}
                     title="Xóa khỏi danh sách gần đây"
-                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                    className="tactile-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a8a29e] hover:bg-[var(--sc-danger-soft)] hover:text-[var(--sc-danger)]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -247,119 +221,108 @@ export default function HomePage() {
         </section>
       </div>
 
-      {/* Create Group Modal */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="create-group-title"
+      {/* Restrained liquid-glass floating pill CTA */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-5">
+        <button
+          type="button"
+          onClick={() => {
+            setFormError(null)
+            setIsModalOpen(true)
+          }}
+          className="liquid-glass-surface tactile-press pointer-events-auto inline-flex cursor-pointer items-center gap-3 rounded-full py-2.5 pl-2.5 pr-6 text-[15px] font-semibold text-[var(--sc-ink)]"
         >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="create-group-title"
-                  className="text-lg font-semibold text-slate-900"
-                >
-                  Tạo nhóm chi tiêu mới
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Nhóm sẽ được tạo với đường link bí mật riêng để gửi cho bạn
-                  cùng phòng.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                disabled={isSubmitting}
-                aria-label="Đóng hộp thoại"
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--sc-accent)] text-white">
+            <Plus className="h-4 w-4" />
+          </span>
+          <span>Tạo nhóm</span>
+        </button>
+      </div>
 
-            <form onSubmit={handleCreateGroup} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="group-name"
-                  className="mb-1.5 block text-xs font-medium text-slate-700"
-                >
-                  Tên nhóm <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="group-name"
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={newGroupName}
-                  onChange={(e) => setNewGroupName(e.target.value)}
-                  placeholder="Ví dụ: Phòng 302, Chuyến đi Đà Lạt..."
-                  disabled={isSubmitting}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50"
-                  autoFocus
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="group-pin"
-                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-700"
-                >
-                  <Lock className="h-3.5 w-3.5 text-slate-400" />
-                  <span>Mã PIN bảo vệ (tùy chọn, 4 chữ số)</span>
-                </label>
-                <input
-                  id="group-pin"
-                  type="password"
-                  inputMode="numeric"
-                  pattern="\d{4}"
-                  maxLength={4}
-                  value={newGroupPin}
-                  onChange={(e) =>
-                    setNewGroupPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                  }
-                  placeholder="Để trống nếu không đặt PIN"
-                  disabled={isSubmitting}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm tracking-[0.25em] text-slate-900 placeholder:tracking-normal placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Mã PIN được băm an toàn bằng scrypt trên Server, không lưu
-                  dạng văn bản thường.
-                </p>
-              </div>
-
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
-                >
-                  {formError}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  disabled={isSubmitting}
-                  className="cursor-pointer rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? 'Đang tạo...' : 'Tạo nhóm'}
-                </button>
-              </div>
-            </form>
+      {/* Create group bottom sheet */}
+      <BottomSheet
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        disabled={isSubmitting}
+        title="Tạo nhóm mới"
+        subtitle="Nhóm có đường link riêng để gửi cho bạn cùng phòng."
+      >
+        <form onSubmit={handleCreateGroup} className="space-y-4">
+          <div>
+            <label
+              htmlFor="group-name"
+              className="mb-1.5 block text-xs font-medium text-[var(--sc-ink-subtle)]"
+            >
+              Tên nhóm <span className="text-[var(--sc-danger)]">*</span>
+            </label>
+            <input
+              id="group-name"
+              type="text"
+              required
+              maxLength={100}
+              value={newGroupName}
+              onChange={(e) => setNewGroupName(e.target.value)}
+              placeholder="Ví dụ: Phòng 302, Chuyến đi Đà Lạt..."
+              disabled={isSubmitting}
+              className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-sm text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+              autoFocus
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <label
+              htmlFor="group-pin"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--sc-ink-subtle)]"
+            >
+              <Lock className="h-3.5 w-3.5 text-[var(--sc-ink-muted)]" />
+              <span>Mã PIN bảo vệ (tùy chọn, 4 chữ số)</span>
+            </label>
+            <input
+              id="group-pin"
+              type="password"
+              inputMode="numeric"
+              pattern="\d{4}"
+              maxLength={4}
+              value={newGroupPin}
+              onChange={(e) =>
+                setNewGroupPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+              }
+              placeholder="Để trống nếu không đặt PIN"
+              disabled={isSubmitting}
+              className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-sm tabular-nums tracking-[0.25em] text-[var(--sc-ink)] placeholder:tracking-normal placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+            <p className="mt-1.5 text-[11.5px] text-[var(--sc-ink-muted)]">
+              Mã PIN được băm an toàn trên server trước khi lưu.
+            </p>
+          </div>
+
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-[var(--sc-danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--sc-danger)]"
+            >
+              {formError}
+            </div>
+          )}
+
+          <div className="flex gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              disabled={isSubmitting}
+              className="tactile-press flex-1 cursor-pointer rounded-xl bg-[var(--sc-muted-bg)] px-4 py-3 text-sm font-medium text-[var(--sc-ink-subtle)] hover:bg-[var(--sc-border)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="tactile-press flex-[1.5] cursor-pointer rounded-xl bg-[var(--sc-accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--sc-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSubmitting ? 'Đang tạo...' : 'Tạo nhóm'}
+            </button>
+          </div>
+        </form>
+      </BottomSheet>
     </main>
   )
 }

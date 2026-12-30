@@ -39,16 +39,17 @@ export function PinGate({ groupId, groupName }: PinGateProps) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 text-slate-900">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-            <Lock className="h-6 w-6" />
+    <main className="flex min-h-screen items-center justify-center bg-[var(--sc-bg)] px-5 py-12 text-[var(--sc-ink)]">
+      <div className="w-full max-w-sm rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)] p-6">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]">
+            <Lock className="h-5 w-5" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">{groupName}</h1>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            Nhóm này được bảo vệ bằng mã PIN 4 chữ số. Nhập PIN một lần để mở
-            khóa trên thiết bị này.
+          <h1 className="text-xl font-bold tracking-tight text-[var(--sc-ink)]">
+            {groupName}
+          </h1>
+          <p className="mt-1.5 text-xs leading-relaxed text-[var(--sc-ink-muted)]">
+            Nhập mã PIN 4 chữ số để mở khóa nhóm trên thiết bị này.
           </p>
         </div>
 
@@ -71,14 +72,14 @@ export function PinGate({ groupId, groupName }: PinGateProps) {
               }
               placeholder="••••"
               disabled={isSubmitting}
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-center text-2xl font-semibold tracking-[0.5em] text-slate-900 placeholder:text-slate-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-50"
+              className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-4 py-3 text-center text-2xl font-semibold tabular-nums tracking-[0.5em] text-[var(--sc-ink)] placeholder:text-[#d6d3d1] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
             />
           </div>
 
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-center text-xs font-medium text-red-700"
+              className="rounded-xl border border-rose-200 bg-[var(--sc-danger-soft)] px-3.5 py-2.5 text-center text-xs font-medium text-[var(--sc-danger)]"
             >
               {error}
             </div>
@@ -87,7 +88,7 @@ export function PinGate({ groupId, groupName }: PinGateProps) {
           <button
             type="submit"
             disabled={isSubmitting || pin.length !== 4}
-            className="w-full cursor-pointer rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="tactile-press w-full cursor-pointer rounded-xl bg-[var(--sc-accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--sc-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? 'Đang kiểm tra...' : 'Mở khóa nhóm'}
           </button>
@@ -96,7 +97,7 @@ export function PinGate({ groupId, groupName }: PinGateProps) {
         <div className="mt-5 text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-800"
+            className="tactile-press inline-flex items-center gap-1.5 text-xs font-medium text-[var(--sc-ink-muted)] hover:text-[var(--sc-ink)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Quay về trang chủ</span>

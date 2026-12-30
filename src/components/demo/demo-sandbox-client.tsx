@@ -1,19 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Plus,
-  QrCode,
-  Receipt,
-  RotateCcw,
-  Sparkles,
-  Users,
-  X,
-} from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Plus, QrCode, RotateCcw } from 'lucide-react'
+import gsap from 'gsap'
+import { Flip } from 'gsap/Flip'
+import { useGSAP } from '@gsap/react'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { VietQrModal } from '@/components/group/vietqr-modal'
 import {
   calculateMemberBalances,
@@ -26,12 +19,22 @@ import {
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { DebtTransaction, User } from '@/types'
 
+gsap.registerPlugin(Flip, useGSAP)
+
 interface DemoExpense extends ExpenseCalculationInput {
   id: string
   title: string
   total_amount: number
   expense_date: string
 }
+
+type DemoTab = 'payments' | 'members' | 'expenses'
+
+const DEMO_TABS: { id: DemoTab; label: string }[] = [
+  { id: 'payments', label: 'Cần thanh toán' },
+  { id: 'members', label: 'Thành viên' },
+  { id: 'expenses', label: 'Hóa đơn' },
+]
 
 const DEMO_GROUP_NAME = 'Phòng 302 (Mẫu)'
 
@@ -82,7 +85,7 @@ const DEMO_MEMBERS: User[] = [
 const INITIAL_DEMO_EXPENSES: DemoExpense[] = [
   {
     id: 'demo-exp-1',
-    title: 'Tiền điện & nước tháng 12',
+    title: 'Tiền điện và nước tháng 12',
     paid_by: 'demo-dung',
     total_amount: 200000,
     expense_date: '2026-12-26',
@@ -107,7 +110,7 @@ const INITIAL_DEMO_EXPENSES: DemoExpense[] = [
   },
   {
     id: 'demo-exp-3',
-    title: 'Mua nước uống & cà phê',
+    title: 'Mua nước uống và cà phê',
     paid_by: 'demo-hung',
     total_amount: 40000,
     expense_date: '2026-12-28',
@@ -125,6 +128,7 @@ const MEMBER_NAME_BY_ID = new Map(
 )
 
 export function DemoSandboxClient() {
+  const [activeTab, setActiveTab] = useState<DemoTab>('payments')
   const [expenses, setExpenses] = useState<DemoExpense[]>(INITIAL_DEMO_EXPENSES)
   const [settlements, setSettlements] = useState<SettlementCalculationInput[]>(
     []
@@ -137,6 +141,11 @@ export function DemoSandboxClient() {
   const [participantIds, setParticipantIds] =
     useState<string[]>(ALL_DEMO_MEMBER_IDS)
   const [formError, setFormError] = useState<string | null>(null)
+
+  const tabBarRef = useRef<HTMLDivElement>(null)
+  const indicatorRef = useRef<HTMLSpanElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const flipStateRef = useRef<Flip.FlipState | null>(null)
 
   const balances = useMemo(
     () => calculateMemberBalances(DEMO_MEMBERS, expenses, settlements),
@@ -158,6 +167,47 @@ export function DemoSandboxClient() {
     ? calculateSplitAmount(parsedAmount, participantIds.length)
     : 0
 
+  // switches tabs smoothly using gsap flip for the active segmented pill
+  const handleSelectTab = (nextTab: DemoTab) => {
+    if (nextTab === activeTab) return
+    if (indicatorRef.current) {
+      flipStateRef.current = Flip.getState(indicatorRef.current)
+    }
+    setActiveTab(nextTab)
+  }
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia()
+      const flipState = flipStateRef.current
+
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        if (flipState) {
+          Flip.from(flipState, {
+            duration: 0.22,
+            ease: 'power3.out',
+            targets: indicatorRef.current,
+          })
+          flipStateRef.current = null
+        }
+        if (panelRef.current) {
+          gsap.fromTo(
+            panelRef.current,
+            { y: 6, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.18, ease: 'power2.out' }
+          )
+        }
+      })
+
+      mm.add('(prefers-reduced-motion: reduce)', () => {
+        flipStateRef.current = null
+      })
+
+      return () => mm.revert()
+    },
+    { scope: tabBarRef, dependencies: [activeTab] }
+  )
+
   // restores initial counterexample dataset and clears temporary repayments
   const handleResetDemo = () => {
     setExpenses(INITIAL_DEMO_EXPENSES)
@@ -177,6 +227,7 @@ export function DemoSandboxClient() {
         is_paid: true,
       },
     ])
+    setSelectedQr(null)
   }
 
   // toggles a roommate inside the sample expense split form
@@ -232,422 +283,391 @@ export function DemoSandboxClient() {
     handleCloseModal()
   }
 
+  const activeTabIndex = DEMO_TABS.findIndex((tab) => tab.id === activeTab)
+
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto max-w-md px-4 pb-20 pt-6">
-        {/* Sandbox Banner & Header */}
-        <header className="mb-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
+    <main className="min-h-screen bg-[var(--sc-bg)] text-[var(--sc-ink)]">
+      <div className="mx-auto max-w-md px-5 pb-32 pt-6">
+        {/* Header */}
+        <header className="mb-6">
+          <div className="mb-5 flex items-center justify-between gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900"
+              aria-label="Quay về trang chủ"
+              className="tactile-press flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sc-border)] bg-[var(--sc-surface)] text-[var(--sc-ink)] hover:border-[#d6d3d1]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Trang chủ</span>
+              <ArrowLeft className="h-4 w-4" />
             </Link>
             <button
               type="button"
               onClick={handleResetDemo}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-xs transition hover:border-emerald-300 hover:text-emerald-700"
+              className="tactile-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sc-border)] bg-[var(--sc-surface)] px-3.5 text-xs font-medium text-[var(--sc-ink)] hover:border-[#d6d3d1]"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Khôi phục dữ liệu mẫu</span>
+              <RotateCcw className="h-3.5 w-3.5 text-[var(--sc-ink-muted)]" />
+              <span>Khôi phục mẫu</span>
             </button>
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-[-0.025em] text-[var(--sc-ink)]">
             {DEMO_GROUP_NAME}
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            {DEMO_MEMBERS.length} thành viên · Tổng chi{' '}
-            <span className="font-semibold text-slate-700">
-              {formatCurrency(totalSpent)}
-            </span>
+          <p className="mt-2.5 text-[34px] font-bold leading-none tracking-[-0.03em] text-[var(--sc-ink)] tabular-nums">
+            {formatCurrency(totalSpent)}
           </p>
+          <p className="mt-1.5 text-xs text-[var(--sc-ink-muted)]">
+            Tổng chi nhóm ({DEMO_MEMBERS.length} thành viên)
+          </p>
+        </header>
 
+        {/* Segmented Tab Control */}
+        <div
+          ref={tabBarRef}
+          className="relative mb-5 grid grid-cols-3 rounded-[14px] bg-[var(--sc-muted-bg)] p-1"
+          role="tablist"
+          aria-label="Nội dung nhóm mẫu"
+        >
+          <span
+            ref={indicatorRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-1 rounded-[10px] bg-[var(--sc-surface)] shadow-[0_2px_6px_rgba(28,25,23,0.08)]"
+            style={{
+              width: 'calc((100% - 8px) / 3)',
+              left: `calc(4px + ${activeTabIndex} * ((100% - 8px) / 3))`,
+            }}
+          />
+          {DEMO_TABS.map((tab) => {
+            const isActive = tab.id === activeTab
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleSelectTab(tab.id)}
+                className={`relative z-10 cursor-pointer rounded-[10px] px-2 py-2 text-[12.5px] transition-colors duration-150 ${
+                  isActive
+                    ? 'font-semibold text-[var(--sc-ink)]'
+                    : 'font-medium text-[var(--sc-ink-muted)] hover:text-[var(--sc-ink)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Active Tab Panel */}
+        <div ref={panelRef} role="tabpanel">
+          {activeTab === 'payments' && (
+            <section className="space-y-4">
+              {hybrid.transactions.length === 0 ? (
+                <div className="rounded-2xl border border-[#a7f3d0] bg-[var(--sc-accent-soft)] px-5 py-8 text-center">
+                  <p className="text-sm font-semibold text-[#065f46]">
+                    Cả nhóm đã sòng phẳng
+                  </p>
+                  <p className="mt-1 text-xs text-[#047857]">
+                    Bấm Khôi phục mẫu để thử lại kịch bản 5 người.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--sc-border)] overflow-hidden rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)]">
+                  {hybrid.transactions.map((tx, idx) => (
+                    <li
+                      key={`${tx.from.id}-${tx.to.id}-${idx}`}
+                      className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#faf9f7]"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] text-[var(--sc-ink-subtle)]">
+                          <span>{tx.from.name}</span>
+                          <span className="mx-1.5 text-[#a8a29e]">→</span>
+                          <span className="font-semibold text-[var(--sc-ink)]">
+                            {tx.to.name}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-[17px] font-bold text-[var(--sc-ink)] tabular-nums">
+                          {formatCurrency(tx.amount)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedQr(tx)}
+                        className="tactile-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sc-accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--sc-accent)] hover:bg-[#d1fae5]"
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        <span>VietQR</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {/* Quiet transfer count comparison */}
+              <div className="rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)] p-4">
+                <h2 className="mb-2.5 text-xs font-semibold text-[var(--sc-ink-muted)]">
+                  So sánh số lệnh chuyển khoản
+                </h2>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-xl bg-[var(--sc-bg)] p-3">
+                    <p className="text-[11px] text-[var(--sc-ink-muted)]">
+                      Cách chia thông thường
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-[var(--sc-ink-subtle)] tabular-nums">
+                      {greedyTransactions.length} lệnh
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[var(--sc-accent-soft)] p-3">
+                    <p className="text-[11px] text-[#047857]">Rút gọn tối ưu</p>
+                    <p className="mt-1 text-lg font-bold text-[var(--sc-accent)] tabular-nums">
+                      {hybrid.transactions.length} lệnh
+                    </p>
+                  </div>
+                </div>
+                {hybrid.savedTransactions > 0 && (
+                  <p className="mt-2.5 text-xs font-medium text-[#047857]">
+                    Tiết kiệm {hybrid.savedTransactions} lần chuyển khoản so với
+                    cách chia thông thường.
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeTab === 'members' && (
+            <section>
+              <ul className="divide-y divide-[var(--sc-border)] overflow-hidden rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)]">
+                {balances.map(({ user, balance }) => {
+                  const isCreditor = balance > 0
+                  const isDebtor = balance < 0
+                  return (
+                    <li
+                      key={user.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[14.5px] font-semibold text-[var(--sc-ink)]">
+                          {user.name}
+                        </p>
+                        <p className="mt-0.5 truncate text-[12px] text-[var(--sc-ink-muted)] tabular-nums">
+                          {user.bank_code && user.bank_account
+                            ? `${user.bank_code} · ${user.bank_account}`
+                            : 'Chưa gắn STK VietQR'}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p
+                          className={`text-[15px] font-bold tabular-nums ${
+                            isCreditor
+                              ? 'text-[var(--sc-accent)]'
+                              : isDebtor
+                                ? 'text-[var(--sc-danger)]'
+                                : 'text-[var(--sc-ink-muted)]'
+                          }`}
+                        >
+                          {isCreditor ? '+' : ''}
+                          {formatCurrency(balance)}
+                        </p>
+                        <p className="text-[11px] text-[var(--sc-ink-muted)]">
+                          {isCreditor
+                            ? 'Được nhận'
+                            : isDebtor
+                              ? 'Cần trả'
+                              : 'Đã cân bằng'}
+                        </p>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+
+          {activeTab === 'expenses' && (
+            <section>
+              <ul className="divide-y divide-[var(--sc-border)] overflow-hidden rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)]">
+                {expenses.map((exp) => (
+                  <li
+                    key={exp.id}
+                    className="flex items-center justify-between gap-3 px-4 py-3.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[14.5px] font-semibold text-[var(--sc-ink)]">
+                        {exp.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--sc-ink-muted)]">
+                        {MEMBER_NAME_BY_ID.get(exp.paid_by) ?? 'Thành viên'} trả,{' '}
+                        {formatDate(exp.expense_date)}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[15px] font-bold text-[var(--sc-ink)] tabular-nums">
+                        {formatCurrency(exp.total_amount)}
+                      </p>
+                      <p className="text-[11px] text-[var(--sc-ink-muted)]">
+                        {exp.splits.length} người chia
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
+
+      {/* Floating liquid-glass bottom dock */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-5">
+        <div className="liquid-glass-surface pointer-events-auto w-full max-w-[390px] rounded-full p-2">
           <button
             type="button"
             onClick={() => {
               setFormError(null)
               setIsAddOpen(true)
             }}
-            className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+            className="tactile-press flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--sc-accent)] px-5 py-3 text-[14.5px] font-semibold text-white hover:bg-[var(--sc-accent-hover)]"
           >
             <Plus className="h-4 w-4" />
-            <span>Thêm hóa đơn thử nghiệm</span>
+            <span>Thêm hóa đơn thử</span>
           </button>
-        </header>
-
-        {/* Standard vs Optimal Transfer Comparison */}
-        <section className="mb-6 rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs">
-          <div className="mb-3 flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-emerald-600" />
-            <h2 className="text-sm font-semibold text-slate-900">
-              So sánh số lệnh chuyển khoản
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[11px] font-medium text-slate-500">
-                Cách chia thông thường
-              </p>
-              <p className="mt-0.5 text-xl font-bold text-slate-700">
-                {greedyTransactions.length} lệnh
-              </p>
-              <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
-                {greedyTransactions.length === 0 ? (
-                  <li>Đã cân bằng</li>
-                ) : (
-                  greedyTransactions.map((tx, idx) => (
-                    <li key={`greedy-${idx}`} className="truncate">
-                      {tx.from.name} → {tx.to.name}:{' '}
-                      {formatCurrency(tx.amount)}
-                    </li>
-                  ))
-                )}
-              </ul>
-            </div>
-
-            <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3">
-              <p className="text-[11px] font-medium text-emerald-800">
-                Rút gọn tối ưu
-              </p>
-              <p className="mt-0.5 text-xl font-bold text-emerald-800">
-                {hybrid.transactions.length} lệnh
-              </p>
-              <ul className="mt-2 space-y-1 text-[11px] text-emerald-900">
-                {hybrid.transactions.length === 0 ? (
-                  <li>Đã cân bằng</li>
-                ) : (
-                  hybrid.transactions.map((tx, idx) => (
-                    <li key={`opt-${idx}`} className="truncate">
-                      {tx.from.name} → {tx.to.name}:{' '}
-                      {formatCurrency(tx.amount)}
-                    </li>
-                  ))
-                )}
-              </ul>
-            </div>
-          </div>
-
-          {hybrid.savedTransactions > 0 && (
-            <p className="mt-3 rounded-lg bg-emerald-100 px-3 py-1.5 text-center text-xs font-semibold text-emerald-900">
-              Tiết kiệm {hybrid.savedTransactions} lần chuyển khoản so với cách
-              chia thông thường!
-            </p>
-          )}
-        </section>
-
-        {/* Actionable Optimal Transfers */}
-        <section className="mb-6">
-          <h2 className="mb-2.5 text-base font-semibold text-slate-900">
-            Cần thanh toán
-          </h2>
-
-          {hybrid.transactions.length === 0 ? (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-6 text-center">
-              <p className="text-sm font-semibold text-emerald-900">
-                Cả nhóm đã sòng phẳng!
-              </p>
-              <p className="mt-1 text-xs text-emerald-700">
-                Bấm &ldquo;Khôi phục dữ liệu mẫu&rdquo; để thử lại kịch bản 5
-                người.
-              </p>
-            </div>
-          ) : (
-            <ul className="space-y-2.5">
-              {hybrid.transactions.map((tx, idx) => (
-                <li
-                  key={`${tx.from.id}-${tx.to.id}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-slate-900">
-                      <span className="truncate">{tx.from.name}</span>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="truncate text-emerald-700">
-                        {tx.to.name}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-sm font-bold text-slate-900">
-                      {formatCurrency(tx.amount)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedQr(tx)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
-                    >
-                      <QrCode className="h-3.5 w-3.5" />
-                      <span>VietQR</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleMarkPaid(tx)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>Đã nhận</span>
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {/* Member Balances */}
-        <section className="mb-6">
-          <h2 className="mb-2.5 flex items-center gap-1.5 text-base font-semibold text-slate-900">
-            <Users className="h-4 w-4 text-slate-500" />
-            <span>Số dư thành viên (Net Balance)</span>
-          </h2>
-          <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-xs">
-            {balances.map(({ user, balance }) => {
-              const isCreditor = balance > 0
-              const isDebtor = balance < 0
-              return (
-                <li
-                  key={user.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900">
-                      {user.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                      {user.bank_code && user.bank_account
-                        ? `${user.bank_code} · ${user.bank_account} (mẫu)`
-                        : 'Chưa gắn STK VietQR'}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p
-                      className={`text-sm font-bold ${
-                        isCreditor
-                          ? 'text-emerald-700'
-                          : isDebtor
-                            ? 'text-rose-600'
-                            : 'text-slate-500'
-                      }`}
-                    >
-                      {isCreditor ? '+' : ''}
-                      {formatCurrency(balance)}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      {isCreditor
-                        ? 'Được nhận'
-                        : isDebtor
-                          ? 'Cần trả'
-                          : 'Đã cân bằng'}
-                    </p>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-
-        {/* Sample Expenses */}
-        <section>
-          <h2 className="mb-2.5 flex items-center gap-1.5 text-base font-semibold text-slate-900">
-            <Receipt className="h-4 w-4 text-slate-500" />
-            <span>Hóa đơn mẫu ({expenses.length})</span>
-          </h2>
-          <ul className="space-y-2.5">
-            {expenses.map((exp) => (
-              <li
-                key={exp.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900">
-                    {exp.title}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {MEMBER_NAME_BY_ID.get(exp.paid_by) ?? 'Thành viên'} trả ·{' '}
-                    {formatDate(exp.expense_date)}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-sm font-bold text-slate-900">
-                    {formatCurrency(exp.total_amount)}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {exp.splits.length} người chia
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        </div>
       </div>
 
-      {/* Add Sample Expense Modal */}
-      {isAddOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="demo-add-expense-title"
-        >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="demo-add-expense-title"
-                  className="text-lg font-semibold text-slate-900"
-                >
-                  Thêm hóa đơn thử nghiệm
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Chỉ lưu tạm trên trình duyệt để quan sát thuật toán cập nhật.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                aria-label="Đóng hộp thoại"
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+      {/* Add sample expense bottom sheet */}
+      <BottomSheet
+        isOpen={isAddOpen}
+        onClose={handleCloseModal}
+        title="Thêm hóa đơn thử"
+        subtitle="Lưu tạm trên trình duyệt để xem số dư cập nhật ngay."
+      >
+        <form onSubmit={handleAddExpense} className="space-y-3.5">
+          <div>
+            <label
+              htmlFor="demo-expense-title"
+              className="mb-1 block text-xs font-medium text-[var(--sc-ink-subtle)]"
+            >
+              Tên khoản chi <span className="text-[var(--sc-danger)]">*</span>
+            </label>
+            <input
+              id="demo-expense-title"
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ví dụ: Tiền trà sữa..."
+              className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-sm text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none"
+              autoFocus
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="demo-paid-by"
+                className="mb-1 block text-xs font-medium text-[var(--sc-ink-subtle)]"
               >
-                <X className="h-4 w-4" />
-              </button>
+                Người trả
+              </label>
+              <select
+                id="demo-paid-by"
+                value={paidBy}
+                onChange={(e) => setPaidBy(e.target.value)}
+                className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3 py-2.5 text-sm text-[var(--sc-ink)] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none"
+              >
+                {DEMO_MEMBERS.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <form onSubmit={handleAddExpense} className="space-y-3.5">
-              <div>
-                <label
-                  htmlFor="demo-expense-title"
-                  className="mb-1 block text-xs font-medium text-slate-700"
-                >
-                  Tên khoản chi <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="demo-expense-title"
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ví dụ: Tiền trà sữa..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  autoFocus
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="demo-paid-by"
-                    className="mb-1 block text-xs font-medium text-slate-700"
-                  >
-                    Người trả
-                  </label>
-                  <select
-                    id="demo-paid-by"
-                    value={paidBy}
-                    onChange={(e) => setPaidBy(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  >
-                    {DEMO_MEMBERS.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="demo-amount"
-                    className="mb-1 block text-xs font-medium text-slate-700"
-                  >
-                    Số tiền (VNĐ)
-                  </label>
-                  <input
-                    id="demo-amount"
-                    type="number"
-                    min={1}
-                    step="1"
-                    inputMode="numeric"
-                    required
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="100000"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <span className="mb-1.5 block text-xs font-medium text-slate-700">
-                  Chia cho ({participantIds.length}/{DEMO_MEMBERS.length})
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {DEMO_MEMBERS.map((member) => {
-                    const selected = participantIds.includes(member.id)
-                    return (
-                      <button
-                        key={member.id}
-                        type="button"
-                        onClick={() => handleToggleParticipant(member.id)}
-                        className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition ${
-                          selected
-                            ? 'border-emerald-600 bg-emerald-600 text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300'
-                        }`}
-                      >
-                        {member.name}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {hasValidPreview && (
-                <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                  Mỗi người chịu{' '}
-                  <span className="font-bold">
-                    {formatCurrency(previewShare)}
-                  </span>{' '}
-                  (làm tròn lên 1.000đ)
-                </div>
-              )}
-
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
-                >
-                  {formError}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="cursor-pointer rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
-                >
-                  Thêm hóa đơn
-                </button>
-              </div>
-            </form>
+            <div>
+              <label
+                htmlFor="demo-amount"
+                className="mb-1 block text-xs font-medium text-[var(--sc-ink-subtle)]"
+              >
+                Số tiền (₫)
+              </label>
+              <input
+                id="demo-amount"
+                type="number"
+                min={1}
+                step="1"
+                inputMode="numeric"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="100000"
+                className="w-full rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3 py-2.5 text-sm tabular-nums text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
-        </div>
-      )}
 
-      {/* VietQR Modal */}
+          <div>
+            <span className="mb-1.5 block text-xs font-medium text-[var(--sc-ink-subtle)]">
+              Chia cho ({participantIds.length}/{DEMO_MEMBERS.length})
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {DEMO_MEMBERS.map((member) => {
+                const selected = participantIds.includes(member.id)
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() => handleToggleParticipant(member.id)}
+                    className={`tactile-press cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium ${
+                      selected
+                        ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)] text-white'
+                        : 'border-[var(--sc-border)] bg-[var(--sc-bg)] text-[var(--sc-ink-subtle)] hover:border-[#d6d3d1]'
+                    }`}
+                  >
+                    {member.name}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {hasValidPreview && (
+            <div className="rounded-xl bg-[var(--sc-accent-soft)] px-3.5 py-2.5 text-xs text-[#047857]">
+              Mỗi người chịu{' '}
+              <span className="font-bold tabular-nums">
+                {formatCurrency(previewShare)}
+              </span>
+            </div>
+          )}
+
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-[var(--sc-danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--sc-danger)]"
+            >
+              {formError}
+            </div>
+          )}
+
+          <div className="flex gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleCloseModal}
+              className="tactile-press flex-1 cursor-pointer rounded-xl bg-[var(--sc-muted-bg)] px-4 py-3 text-sm font-medium text-[var(--sc-ink-subtle)] hover:bg-[var(--sc-border)]"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              className="tactile-press flex-[1.5] cursor-pointer rounded-xl bg-[var(--sc-accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--sc-accent-hover)]"
+            >
+              Thêm hóa đơn
+            </button>
+          </div>
+        </form>
+      </BottomSheet>
+
+      {/* VietQR + Slide-to-Confirm bottom sheet */}
       <VietQrModal
         transaction={selectedQr}
         groupName={DEMO_GROUP_NAME}
+        onConfirmPaid={selectedQr ? () => handleMarkPaid(selectedQr) : undefined}
         onClose={() => setSelectedQr(null)}
       />
     </main>
