@@ -1,22 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Sổ Chung">
-  <rect width="512" height="512" rx="112" fill="#059669" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Sổ Chung">
+  <rect width="64" height="64" rx="16" fill="#059669" />
   <path
-    d="M148 228c0-26.5 21.5-48 48-48h120c26.5 0 48 21.5 48 48v56c0 26.5-21.5 48-48 48H196c-26.5 0-48-21.5-48-48v-56z"
-    fill="#ffffff"
-  />
-  <path
-    d="M196 226h120M196 266h72"
-    stroke="#059669"
-    stroke-width="24"
-    stroke-linecap="round"
-  />
-  <circle cx="310" cy="266" r="16" fill="#059669" />
-  <path
-    d="M180 144l76-36 76 36"
-    fill="none"
-    stroke="#d1fae5"
-    stroke-width="24"
+    d="M17 30L32 17L47 30"
+    stroke="#FFFFFF"
+    stroke-width="4.5"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
+  <rect x="20" y="36" width="10" height="11" rx="3" fill="#FFFFFF" />
+  <rect x="34" y="36" width="10" height="11" rx="3" fill="#A7F3D0" />
 </svg>
