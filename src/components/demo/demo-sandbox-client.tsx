@@ -292,8 +292,8 @@ export function DemoSandboxClient() {
         <header className="mb-6">
           <div className="mb-5 flex items-center justify-between gap-2">
             <Link
-              href="/"
-              aria-label="Quay về trang chủ"
+              href="/groups"
+              aria-label="Quay về danh sách nhóm"
               className="tactile-press flex h-9 w-9 items-center justify-center rounded-full border border-[var(--sc-border)] bg-[var(--sc-surface)] text-[var(--sc-ink)] hover:border-[#d6d3d1]"
             >
               <ArrowLeft className="h-4 w-4" />

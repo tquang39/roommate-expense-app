@@ -96,11 +96,11 @@ export function PinGate({ groupId, groupName }: PinGateProps) {
 
         <div className="mt-5 text-center">
           <Link
-            href="/"
+            href="/groups"
             className="tactile-press inline-flex items-center gap-1.5 text-xs font-medium text-[var(--sc-ink-muted)] hover:text-[var(--sc-ink)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Quay về trang chủ</span>
+            <span>Quay về danh sách nhóm</span>
           </Link>
         </div>
       </div>
