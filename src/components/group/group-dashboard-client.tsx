@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
+  ChevronRight,
   Copy,
   Lock,
   Plus,
@@ -41,6 +42,14 @@ gsap.registerPlugin(Flip, useGSAP)
 const VietQrModal = dynamic(
   () =>
     import('@/components/group/vietqr-modal').then((mod) => mod.VietQrModal),
+  { ssr: false }
+)
+
+const ExpenseDetailModal = dynamic(
+  () =>
+    import('@/components/group/expense-detail-modal').then(
+      (mod) => mod.ExpenseDetailModal
+    ),
   { ssr: false }
 )
 
@@ -103,6 +112,8 @@ export function GroupDashboardClient({
     tx: DebtTransaction
     key: string
   } | null>(null)
+  const [selectedExpense, setSelectedExpense] =
+    useState<ExpenseWithDetails | null>(null)
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false)
   const [memberName, setMemberName] = useState('')
   const [bankCode, setBankCode] = useState('')
@@ -530,32 +541,43 @@ export function GroupDashboardClient({
                   </p>
                 </div>
               ) : (
-                <ul className="divide-y divide-[var(--sc-border)] overflow-hidden rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)]">
-                  {expenses.map((expense) => (
-                    <li
-                      key={expense.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-[14.5px] font-semibold text-[var(--sc-ink)]">
-                          {expense.title}
-                        </p>
-                        <p className="mt-0.5 text-xs text-[var(--sc-ink-muted)]">
-                          {expense.payer_name} trả,{' '}
-                          {formatDate(expense.expense_date)}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-[15px] font-bold text-[var(--sc-ink)] tabular-nums">
-                          {formatCurrency(expense.total_amount)}
-                        </p>
-                        <p className="text-[11px] text-[var(--sc-ink-muted)]">
-                          {expense.item_count} mục
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="divide-y divide-[var(--sc-border)] overflow-hidden rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)]">
+                    {expenses.map((expense) => (
+                      <li key={expense.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedExpense(expense)}
+                          className="tactile-press group flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[#faf9f7]"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-[14.5px] font-semibold text-[var(--sc-ink)]">
+                              {expense.title}
+                            </p>
+                            <p className="mt-0.5 text-xs text-[var(--sc-ink-muted)]">
+                              {expense.payer_name} trả,{' '}
+                              {formatDate(expense.expense_date)}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <div className="text-right">
+                              <p className="text-[15px] font-bold text-[var(--sc-ink)] tabular-nums">
+                                {formatCurrency(expense.total_amount)}
+                              </p>
+                              <p className="text-[11px] text-[var(--sc-ink-muted)]">
+                                {expense.item_count} mục
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-[#a8a29e] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--sc-accent)]" />
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-center text-xs text-[var(--sc-ink-muted)]">
+                    Chạm vào hóa đơn để xem chi tiết từng mục
+                  </p>
+                </>
               )}
             </section>
           )}
@@ -713,6 +735,14 @@ export function GroupDashboardClient({
             setSettlementError(null)
             setSelectedQr(null)
           }}
+        />
+      )}
+
+      {/* Expense detail bottom sheet (lazy-loaded on first open) */}
+      {selectedExpense && (
+        <ExpenseDetailModal
+          expense={selectedExpense}
+          onClose={() => setSelectedExpense(null)}
         />
       )}
     </main>
