@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -23,12 +24,17 @@ import { confirmSettlement } from '@/app/actions/expense'
 import { useOfflineSnapshot } from '@/hooks/use-offline-snapshot'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { LinkPendingIcon } from '@/components/ui/link-pending-icon'
-import { VietQrModal } from '@/components/group/vietqr-modal'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { HybridSettlementResult } from '@/modules/settlement/calculator'
 import type { DebtTransaction, MemberBalance, RecentGroup, User } from '@/types'
 
 gsap.registerPlugin(Flip, useGSAP)
+
+const VietQrModal = dynamic(
+  () =>
+    import('@/components/group/vietqr-modal').then((mod) => mod.VietQrModal),
+  { ssr: false }
+)
 
 export interface ExpenseWithDetails {
   id: string
@@ -694,23 +700,23 @@ export function GroupDashboardClient({
         </form>
       </BottomSheet>
 
-      {/* VietQR + Slide-to-Confirm bottom sheet */}
-      <VietQrModal
-        transaction={selectedQr?.tx ?? null}
-        groupName={group.name}
-        isConfirming={selectedQr !== null && settlingKey === selectedQr.key}
-        confirmError={settlementError}
-        onConfirmPaid={
-          selectedQr
-            ? () => handleConfirmSettlement(selectedQr.tx, selectedQr.key)
-            : undefined
-        }
-        onClose={() => {
-          if (settlingKey) return
-          setSettlementError(null)
-          setSelectedQr(null)
-        }}
-      />
+      {/* VietQR + Slide-to-Confirm bottom sheet (lazy-loaded on first open) */}
+      {selectedQr && (
+        <VietQrModal
+          transaction={selectedQr.tx}
+          groupName={group.name}
+          isConfirming={settlingKey === selectedQr.key}
+          confirmError={settlementError}
+          onConfirmPaid={() =>
+            handleConfirmSettlement(selectedQr.tx, selectedQr.key)
+          }
+          onClose={() => {
+            if (settlingKey) return
+            setSettlementError(null)
+            setSelectedQr(null)
+          }}
+        />
+      )}
     </main>
   )
 }

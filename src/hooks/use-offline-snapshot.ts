@@ -15,7 +15,6 @@ interface StoredSnapshot<T> {
 }
 
 const SNAPSHOT_KEY_PREFIX = 'roommate_group_snapshot_'
-const SNAPSHOT_EVENT = 'roommate-group-snapshot-updated'
 
 // subscribes to browser online/offline connectivity changes
 function subscribeOnline(onStoreChange: () => void) {
@@ -35,13 +34,13 @@ function getServerOnlineSnapshot(): boolean {
   return true
 }
 
-// subscribes to cross-tab and in-tab localStorage updates for group snapshots
+// subscribes to cross-tab storage updates and offline transitions for group snapshots
 function subscribeSnapshot(onStoreChange: () => void) {
   window.addEventListener('storage', onStoreChange)
-  window.addEventListener(SNAPSHOT_EVENT, onStoreChange)
+  window.addEventListener('offline', onStoreChange)
   return () => {
     window.removeEventListener('storage', onStoreChange)
-    window.removeEventListener(SNAPSHOT_EVENT, onStoreChange)
+    window.removeEventListener('offline', onStoreChange)
   }
 }
 
@@ -88,15 +87,16 @@ export function useOfflineSnapshot<T>(
     }
     try {
       localStorage.setItem(storageKey, JSON.stringify(payload))
-      window.dispatchEvent(new Event(SNAPSHOT_EVENT))
     } catch {
       // ignore
     }
   }, [storageKey, liveData])
 
-  // parses the stored snapshot json safely
+  const needsCachedSnapshot = !isOnline || !liveData
+
+  // parses the stored snapshot json only when offline or when live data is unavailable
   const cached = useMemo<StoredSnapshot<T> | null>(() => {
-    if (!rawSnapshot) return null
+    if (!needsCachedSnapshot || !rawSnapshot) return null
     try {
       const parsed = JSON.parse(rawSnapshot) as Partial<StoredSnapshot<T>>
       if (
@@ -110,12 +110,12 @@ export function useOfflineSnapshot<T>(
     } catch {
       return null
     }
-  }, [rawSnapshot])
+  }, [needsCachedSnapshot, rawSnapshot])
 
   return {
     data: liveData ?? cached?.data ?? null,
     isOnline,
-    isUsingSnapshot: !isOnline || !liveData,
+    isUsingSnapshot: needsCachedSnapshot,
     savedAt: cached?.saved_at ?? null,
   }
 }
