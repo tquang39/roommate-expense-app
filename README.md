@@ -15,8 +15,8 @@
 
 A mobile-first PWA for splitting shared household expenses, minimizing bank transfers with a **Hybrid Debt Simplifier (Bitmask DP + Greedy Fallback)**, ensuring atomic ledger writes via **PostgreSQL RPC transactions**, and generating pre-filled **VietQR Napas247** payment codes — with **zero login friction**.
 
-> **Live Demo:** _Add your deployed Vercel URL here after deployment_
-> **Instant Sandbox:** Open `/demo` to explore the 5-person counterexample (`Greedy` vs. `Bitmask DP`) and sample VietQR flow directly in the browser without touching the production database.
+> **Live Demo:** https://roommate-expense-app-three.vercel.app
+> **Instant Sandbox:** Open [/demo](https://roommate-expense-app-three.vercel.app/demo) to explore the 5-person counterexample (`Greedy` vs. `Bitmask DP`) and sample VietQR flow directly in the browser without touching the production database.
 
 ---
 
@@ -52,9 +52,9 @@ Multi-table bill creation (`expenses` → `expense_items` → `item_splits`) run
 ### 3. Capability URL Privacy & Server-Side PIN Gate
 Instead of exposing a global `SELECT * FROM groups` listing on the home page (which would leak roommates' names and bank details), the app uses a **Capability URL** model inspired by Spliit.app:
 
-- `/` lists only groups opened or created on the current device (`localStorage` synced via `useSyncExternalStore`).
+- `/` serves a clean landing page with one-click entry to `/groups` or `/demo`, while `/groups` lists only groups opened or created on the current device (`localStorage` synced via `useSyncExternalStore`).
 - Real groups live at unguessable UUID paths (`/groups/[id]`) with an optional **4-digit PIN** hashed using `scrypt` + per-group random salt.
-- PIN verification issues an `httpOnly` HMAC-SHA256 session cookie bound to the group's current `pin_hash` and gates data loading inside Next.js Server Components before querying member PII.
+- PIN verification issues an `httpOnly` HMAC-SHA256 session cookie bound to the group's current `pin_hash` and gates data rendering inside Next.js Server Components so locked groups never expose member PII to the client.
 
 ### 4. VietQR Napas247 & Offline Snapshot
 - Generates dynamic VietQR QuickLink URLs pre-filled with bank code, account number, rounded transfer amount, and transfer note.
@@ -66,12 +66,13 @@ Instead of exposing a global `SELECT * FROM groups` listing on the home page (wh
 
 ```mermaid
 flowchart LR
-    Home["Home (/) — localStorage"] -->|"1-Click"| Demo["Sandbox (/demo — in-memory)"]
-    Home -->|"Server Action"| Create["createGroup (scrypt PIN)"]
-    Home -->|"Recent UUID"| GroupPage["/groups/[id] (Server Component)"]
+    Landing["Landing (/)"] -->|"1-Click"| Demo["Sandbox (/demo — in-memory)"]
+    Landing -->|"No Login"| Groups["Groups Workspace (/groups — localStorage)"]
+    Groups -->|"Server Action"| Create["createGroup (scrypt PIN)"]
+    Groups -->|"Recent UUID"| GroupPage["/groups/[id] (Server Component)"]
     Create --> GroupPage
     GroupPage -->|"If pin_hash set"| PinGate["PIN Gate (httpOnly HMAC cookie)"]
-    PinGate --> Dashboard["Group Dashboard + VietQR + Offline Snapshot"]
+    PinGate --> Dashboard["Group Dashboard + Expense Details + VietQR + Offline Snapshot"]
     Dashboard -->|"New Expense"| Form["/groups/[id]/expenses/new"]
     Form -->|"supabase.rpc()"| RPC["PostgreSQL ACID RPC (create_expense_with_splits)"]
     RPC --> DB["Supabase PostgreSQL (FK B-Tree Indexes)"]
@@ -96,15 +97,19 @@ src/
 ├── app/
 │   ├── actions/                # Server Actions (group creation, PIN, members, RPC expenses)
 │   ├── demo/                   # Isolated 1-Click Sandbox (/demo)
-│   ├── groups/[id]/            # Server-gated group dashboard & multi-item expense form
+│   ├── groups/                 # Device-local groups workspace (/groups)
+│   │   └── [id]/               # Server-gated group dashboard, loading skeletons & expense form
 │   ├── manifest.ts             # PWA Web App Manifest
-│   └── page.tsx                # Capability-URL home page (localStorage)
+│   └── page.tsx                # Landing page (/)
 ├── components/
 │   ├── demo/                   # Sandbox client UI (Greedy vs Bitmask DP comparison)
 │   ├── expense/                # Multi-item flexible bill form
-│   └── group/                  # PIN gate, dashboard client, VietQR modal
+│   ├── group/                  # Workspace, PIN gate, dashboard, expense detail & VietQR modals
+│   ├── home/                   # Landing page client UI
+│   └── ui/                     # Shared primitives (BottomSheet, SlideToConfirm, BrandLogo, LinkPendingIcon)
 ├── hooks/
-│   └── use-offline-snapshot.ts # Offline localStorage snapshot hook
+│   ├── use-offline-snapshot.ts # Offline localStorage snapshot hook
+│   └── use-recent-groups.ts    # Device-local recent groups store hook
 ├── lib/
 │   ├── pin.ts                  # scrypt PIN hashing & HMAC session tokens
 │   ├── supabase/               # Browser and Server Supabase clients
