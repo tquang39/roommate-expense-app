@@ -1,32 +1,22 @@
-﻿import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+﻿import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 /**
- * Server Supabase client for Server Components and Server Actions.
- * Reads request cookies to authenticate the current session.
+ * Server-only Supabase client using the service-role/secret key.
+ * Never import this file from Client Components.
  */
-export async function createClient() {
-  const cookieStore = await cookies()
 
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          } catch {
-            // Ignore setAll calls from Server Components;
-            // middleware handles session token refreshes instead.
-          }
-        },
-      },
-    }
-  )
+export async function createClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!url || !serviceRoleKey) {
+    throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.')
+  }
+
+  return createSupabaseClient(url, serviceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  })
 }
