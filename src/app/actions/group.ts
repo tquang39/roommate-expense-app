@@ -10,6 +10,7 @@ import {
   PIN_REGEX,
   verifyPin,
 } from '@/lib/pin'
+import { parseGroupInvite } from '@/lib/group-invite'
 import type { User } from '@/types'
 
 export interface CreateGroupInput {
@@ -163,4 +164,54 @@ export async function addGroupMember(
 
   revalidatePath(`/groups/${input.groupId}`)
   return { success: true, member: user as User }
+}
+
+export type ResolveGroupInviteResult =
+  | { success: true; group: { id: string; name: string; hasPin: boolean } }
+  | { success: false; error: string }
+
+/**
+ * Resolves a shared group URL, UUID, or 8-character invite code against Supabase.
+ * Never returns `pin_hash` to the client.
+ */
+export async function resolveGroupInvite(
+  rawInput: string
+): Promise<ResolveGroupInviteResult> {
+  const parsed = parseGroupInvite(rawInput)
+  if (!parsed) {
+    return {
+      success: false,
+      error: 'Đường link hoặc mã nhóm không hợp lệ. Vui lòng kiểm tra lại.',
+    }
+  }
+
+  const supabase = await createClient()
+  const baseQuery = supabase.from('groups').select('id, name, pin_hash')
+  const { data, error } =
+    parsed.type === 'id'
+      ? await baseQuery.eq('id', parsed.value).maybeSingle()
+      : await baseQuery.eq('invite_code', parsed.value).maybeSingle()
+
+  if (error) {
+    console.error('Failed to resolve group invite:', error.message)
+    return {
+      success: false,
+      error: 'Không tìm thấy nhóm này. Vui lòng kiểm tra lại link hoặc mã nhóm.',
+    }
+  }
+  if (!data) {
+    return {
+      success: false,
+      error: 'Không tìm thấy nhóm này. Vui lòng kiểm tra lại link hoặc mã nhóm.',
+    }
+  }
+
+  return {
+    success: true,
+    group: {
+      id: data.id,
+      name: data.name,
+      hasPin: Boolean(data.pin_hash),
+    },
+  }
 }

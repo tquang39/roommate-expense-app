@@ -3,19 +3,22 @@
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowLeft,
   Check,
   ChevronRight,
   Copy,
+  Hash,
   Lock,
   Plus,
   QrCode,
   Receipt,
+  Smartphone,
   UserPlus,
   Users,
   WifiOff,
+  X,
 } from 'lucide-react'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
@@ -25,6 +28,7 @@ import { confirmSettlement } from '@/app/actions/expense'
 import { useOfflineSnapshot } from '@/hooks/use-offline-snapshot'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { LinkPendingIcon } from '@/components/ui/link-pending-icon'
+import { formatInviteCode } from '@/lib/group-invite'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { HybridSettlementResult } from '@/modules/settlement/calculator'
 import type {
@@ -54,7 +58,7 @@ const ExpenseDetailModal = dynamic(
 )
 
 export interface GroupDashboardData {
-  group: { id: string; name: string; hasPin: boolean }
+  group: { id: string; name: string; hasPin: boolean; inviteCode?: string }
   members: User[]
   balances: MemberBalance[]
   settlement: HybridSettlementResult
@@ -76,6 +80,41 @@ const TABS: { id: DashboardTab; label: string }[] = [
 
 const RECENT_GROUPS_KEY = 'roommate_recent_groups'
 const RECENT_GROUPS_EVENT = 'roommate-recent-groups-updated'
+const IOS_SAFARI_HINT_DISMISSED_KEY = 'roommate_ios_safari_hint_dismissed'
+const IOS_SAFARI_HINT_EVENT = 'roommate-ios-safari-hint-updated'
+
+// subscribes to in-tab dismissal events for the iOS Safari -> PWA hint
+function subscribeIosSafariHint(onStoreChange: () => void) {
+  window.addEventListener(IOS_SAFARI_HINT_EVENT, onStoreChange)
+  return () => {
+    window.removeEventListener(IOS_SAFARI_HINT_EVENT, onStoreChange)
+  }
+}
+
+// returns true only on iOS browsers (non-standalone PWA) when the hint has not been dismissed
+function getIosSafariHintSnapshot(): boolean {
+  try {
+    if (sessionStorage.getItem(IOS_SAFARI_HINT_DISMISSED_KEY) === '1') {
+      return false
+    }
+  } catch {
+    // ignore storage errors on restricted browsers
+  }
+
+  const isIos =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const isStandalone =
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone) ||
+    window.matchMedia('(display-mode: standalone)').matches
+
+  return isIos && !isStandalone
+}
+
+// returns false during ssr to avoid hydration mismatch
+function getServerIosSafariHintSnapshot(): boolean {
+  return false
+}
 
 const BANK_OPTIONS = [
   'MB',
@@ -108,6 +147,12 @@ export function GroupDashboardClient({
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('payments')
   const [copiedLink, setCopiedLink] = useState(false)
+  const [copiedCode, setCopiedCode] = useState(false)
+  const showIosSafariHint = useSyncExternalStore(
+    subscribeIosSafariHint,
+    getIosSafariHintSnapshot,
+    getServerIosSafariHintSnapshot
+  )
   const [selectedQr, setSelectedQr] = useState<{
     tx: DebtTransaction
     key: string
@@ -228,6 +273,28 @@ export function GroupDashboardClient({
     }
   }
 
+  // copies the formatted 8-character invite code (XXXX-XXXX) to clipboard
+  const handleCopyInviteCode = async () => {
+    if (!initialData.group.inviteCode) return
+    try {
+      await navigator.clipboard.writeText(formatInviteCode(initialData.group.inviteCode))
+      setCopiedCode(true)
+      setTimeout(() => setCopiedCode(false), 2000)
+    } catch {
+      // ignore clipboard failures on restricted contexts
+    }
+  }
+
+  // dismisses the iOS Safari -> PWA hint for the current browser session
+  const handleDismissIosHint = () => {
+    try {
+      sessionStorage.setItem(IOS_SAFARI_HINT_DISMISSED_KEY, '1')
+      window.dispatchEvent(new Event(IOS_SAFARI_HINT_EVENT))
+    } catch {
+      // ignore storage errors on restricted browsers
+    }
+  }
+
   // resets member form fields and closes the modal unless a request is in flight
   const handleCloseAddMember = () => {
     if (isSubmittingMember) return
@@ -297,23 +364,49 @@ export function GroupDashboardClient({
               <ArrowLeft className="h-4 w-4" />
             </Link>
 
-            <button
-              type="button"
-              onClick={handleCopyInviteLink}
-              className="tactile-press inline-flex h-9 w-[112px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--sc-border)] bg-[var(--sc-surface)] px-3 text-xs font-medium text-[var(--sc-ink)] hover:border-[#d6d3d1]"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
-                  <span className="text-[var(--sc-accent)]">Đã copy</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5 text-[var(--sc-ink-muted)]" />
-                  <span>Copy link</span>
-                </>
+            <div className="flex items-center gap-2">
+              {group.inviteCode && (
+                <button
+                  type="button"
+                  onClick={handleCopyInviteCode}
+                  aria-label={`Copy mã nhóm ${formatInviteCode(group.inviteCode)}`}
+                  title="Bấm để copy mã nhóm 8 ký tự"
+                  className="tactile-press inline-flex h-9 min-w-[114px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--sc-border)] bg-[var(--sc-surface)] px-3 text-xs font-medium text-[var(--sc-ink)] hover:border-[#d6d3d1]"
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+                      <span className="text-[var(--sc-accent)]">Đã copy</span>
+                    </>
+                  ) : (
+                    <>
+                      <Hash className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+                      <span className="font-mono font-semibold tabular-nums tracking-tight">
+                        {formatInviteCode(group.inviteCode)}
+                      </span>
+                    </>
+                  )}
+                </button>
               )}
-            </button>
+
+              <button
+                type="button"
+                onClick={handleCopyInviteLink}
+                className="tactile-press inline-flex h-9 w-[106px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--sc-border)] bg-[var(--sc-surface)] px-3 text-xs font-medium text-[var(--sc-ink)] hover:border-[#d6d3d1]"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+                    <span className="text-[var(--sc-accent)]">Đã copy</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5 text-[var(--sc-ink-muted)]" />
+                    <span>Copy link</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -338,6 +431,61 @@ export function GroupDashboardClient({
             Tổng chi nhóm ({members.length} thành viên)
           </p>
         </header>
+
+        {/* iOS Safari -> Home Screen PWA bridge hint */}
+        {showIosSafariHint && (
+          <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)] p-3.5 text-xs text-[var(--sc-ink-subtle)] shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]">
+              <Smartphone className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-[var(--sc-ink)]">
+                Đang mở bằng Safari
+              </p>
+              <p className="mt-0.5 leading-relaxed">
+                Nếu đã thêm Sổ Chung vào màn hình chính, mở app → bấm{' '}
+                <span className="font-semibold text-[var(--sc-ink)]">Vào nhóm</span>
+                {group.inviteCode ? (
+                  <>
+                    {' '}và nhập mã{' '}
+                    <span className="font-mono font-semibold text-[var(--sc-accent)]">
+                      {formatInviteCode(group.inviteCode)}
+                    </span>
+                    .
+                  </>
+                ) : (
+                  ' rồi dán link nhóm.'
+                )}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                {group.inviteCode && (
+                  <button
+                    type="button"
+                    onClick={handleCopyInviteCode}
+                    className="tactile-press inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[var(--sc-accent-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--sc-accent)] hover:bg-[#d1fae5]"
+                  >
+                    {copiedCode ? 'Đã copy mã' : 'Copy mã nhóm'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCopyInviteLink}
+                  className="tactile-press inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[var(--sc-muted-bg)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--sc-ink-subtle)] hover:bg-[var(--sc-border)]"
+                >
+                  {copiedLink ? 'Đã copy link' : 'Copy link'}
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleDismissIosHint}
+              aria-label="Đóng hướng dẫn mở trong ứng dụng"
+              className="tactile-press flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a8a29e] hover:bg-[var(--sc-muted-bg)] hover:text-[var(--sc-ink)]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Offline Banner */}
         {(!isOnline || isUsingSnapshot) && (

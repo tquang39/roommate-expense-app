@@ -68,7 +68,7 @@ export default async function GroupDetailPage({
   const [groupRes, membersRes, expensesRes, settlementsRes] = await Promise.all([
     supabase
       .from('groups')
-      .select('id, name, pin_hash')
+      .select('id, name, invite_code, pin_hash')
       .eq('id', id)
       .single(),
     supabase
@@ -160,6 +160,7 @@ export default async function GroupDetailPage({
       id: group.id,
       name: group.name,
       hasPin: Boolean(group.pin_hash),
+      inviteCode: group.invite_code,
     },
     members,
     balances,

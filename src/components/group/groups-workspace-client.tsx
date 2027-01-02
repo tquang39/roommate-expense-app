@@ -7,12 +7,14 @@ import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
+  ClipboardPaste,
+  Link2,
   Lock,
   Plus,
   Trash2,
   Users,
 } from 'lucide-react'
-import { createGroup } from '@/app/actions/group'
+import { createGroup, resolveGroupInvite } from '@/app/actions/group'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { BrandLogo } from '@/components/ui/brand-logo'
 import { LinkPendingIcon } from '@/components/ui/link-pending-icon'
@@ -28,6 +30,11 @@ export function GroupsWorkspaceClient() {
   const [newGroupPin, setNewGroupPin] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+
+  const [isJoinOpen, setIsJoinOpen] = useState(false)
+  const [joinInput, setJoinInput] = useState('')
+  const [isJoining, setIsJoining] = useState(false)
+  const [joinError, setJoinError] = useState<string | null>(null)
 
   // submits the new group form via server action, guards double-submit, and redirects to the group url
   const handleCreateGroup = async (e: React.FormEvent) => {
@@ -61,6 +68,60 @@ export function GroupsWorkspaceClient() {
     setFormError(null)
     setNewGroupName('')
     setNewGroupPin('')
+  }
+
+  // resets join-group sheet state unless a lookup is in flight
+  const handleCloseJoinModal = () => {
+    if (isJoining) return
+    setIsJoinOpen(false)
+    setJoinError(null)
+    setJoinInput('')
+  }
+
+  // reads an invite link or code from the device clipboard with a graceful fallback
+  const handlePasteInvite = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      if (text.trim()) {
+        setJoinInput(text.trim())
+        setJoinError(null)
+      } else {
+        setJoinError(
+          'Bộ nhớ tạm đang trống. Hãy copy link hoặc mã nhóm trước.'
+        )
+      }
+    } catch (error) {
+      console.error('Error reading clipboard:', error)
+      setJoinError(
+        'Trình duyệt không cho đọc bộ nhớ tạm. Hãy nhấn giữ ô nhập để dán thủ công.'
+      )
+    }
+  }
+
+  // validates an invite link or 8-character code via server action and opens the group
+  const handleJoinGroup = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (isJoining) return
+    setJoinError(null)
+    setIsJoining(true)
+    try {
+      const result = await resolveGroupInvite(joinInput)
+      if (!result.success) {
+        setJoinError(result.error)
+        return
+      }
+      if (!result.group.hasPin) {
+        saveRecentGroup({ id: result.group.id, name: result.group.name })
+      }
+      setJoinInput('')
+      setIsJoinOpen(false)
+      router.push(`/groups/${result.group.id}`)
+    } catch (error) {
+      console.error('Error joining group:', error)
+      setJoinError('Đã xảy ra lỗi kết nối. Vui lòng thử lại.')
+    } finally {
+      setIsJoining(false)
+    }
   }
 
   return (
@@ -139,8 +200,19 @@ export function GroupsWorkspaceClient() {
                 Chưa có nhóm nào
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[var(--sc-ink-muted)]">
-                Bấm nút Tạo nhóm bên dưới hoặc mở link mời từ bạn cùng phòng.
+                Bấm nút Tạo nhóm hoặc nhập mã / dán link mời từ bạn cùng phòng.
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setJoinError(null)
+                  setIsJoinOpen(true)
+                }}
+                className="tactile-press mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-4 py-2.5 text-xs font-semibold text-[var(--sc-ink)] hover:border-[#d6d3d1] hover:bg-white"
+              >
+                <Link2 className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+                <span>Vào nhóm bằng mã / link</span>
+              </button>
             </div>
           ) : (
             <ul className="divide-y divide-[var(--sc-border)] overflow-hidden rounded-2xl border border-[var(--sc-border)] bg-[var(--sc-surface)]">
@@ -184,22 +256,111 @@ export function GroupsWorkspaceClient() {
         </section>
       </div>
 
-      {/* Restrained liquid-glass floating pill CTA */}
+      {/* Restrained liquid-glass floating dual-action dock */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-5">
-        <button
-          type="button"
-          onClick={() => {
-            setFormError(null)
-            setIsModalOpen(true)
-          }}
-          className="liquid-glass-surface tactile-press pointer-events-auto inline-flex cursor-pointer items-center gap-3 rounded-full py-2.5 pl-2.5 pr-6 text-[15px] font-semibold text-[var(--sc-ink)]"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--sc-accent)] text-white">
-            <Plus className="h-4 w-4" />
-          </span>
-          <span>Tạo nhóm</span>
-        </button>
+        <div className="liquid-glass-surface pointer-events-auto inline-flex items-center gap-1.5 rounded-full p-2">
+          <button
+            type="button"
+            onClick={() => {
+              setJoinError(null)
+              setIsJoinOpen(true)
+            }}
+            className="tactile-press inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[14.5px] font-semibold text-[var(--sc-ink)] hover:bg-black/5"
+          >
+            <Link2 className="h-4 w-4 text-[var(--sc-accent)]" />
+            <span>Vào nhóm</span>
+          </button>
+          <span className="h-5 w-px bg-[var(--sc-border)]" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null)
+              setIsModalOpen(true)
+            }}
+            className="tactile-press inline-flex cursor-pointer items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 text-[14.5px] font-semibold text-[var(--sc-ink)] hover:bg-black/5"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sc-accent)] text-white">
+              <Plus className="h-4 w-4" />
+            </span>
+            <span>Tạo nhóm</span>
+          </button>
+        </div>
       </div>
+
+      {/* Join existing group bottom sheet */}
+      <BottomSheet
+        isOpen={isJoinOpen}
+        onClose={handleCloseJoinModal}
+        disabled={isJoining}
+        title="Vào nhóm có sẵn"
+        subtitle="Nhập mã 8 ký tự hoặc dán link mời từ bạn cùng phòng."
+      >
+        <form onSubmit={handleJoinGroup} className="space-y-4">
+          <div>
+            <label
+              htmlFor="join-group-input"
+              className="mb-1.5 block text-xs font-medium text-[var(--sc-ink-subtle)]"
+            >
+              Mã nhóm hoặc đường link mời
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="join-group-input"
+                type="text"
+                value={joinInput}
+                onChange={(e) => {
+                  setJoinInput(e.target.value)
+                  if (joinError) setJoinError(null)
+                }}
+                placeholder="VD: K7M9-P2X4 hoặc dán link mời..."
+                disabled={isJoining}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                className="min-w-0 flex-1 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-sm text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+                autoFocus
+              />
+              <button
+                type="button"
+                onClick={handlePasteInvite}
+                disabled={isJoining}
+                className="tactile-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--sc-ink)] hover:border-[#d6d3d1] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ClipboardPaste className="h-4 w-4 text-[var(--sc-accent)]" />
+                <span>Dán</span>
+              </button>
+            </div>
+          </div>
+
+          {joinError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-[var(--sc-danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--sc-danger)]"
+            >
+              {joinError}
+            </div>
+          )}
+
+          <div className="flex gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleCloseJoinModal}
+              disabled={isJoining}
+              className="tactile-press flex-1 cursor-pointer rounded-xl bg-[var(--sc-muted-bg)] px-4 py-3 text-sm font-medium text-[var(--sc-ink-subtle)] hover:bg-[var(--sc-border)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={isJoining || !joinInput.trim()}
+              className="tactile-press flex-[1.5] cursor-pointer rounded-xl bg-[var(--sc-accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--sc-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isJoining ? 'Đang tìm...' : 'Mở nhóm'}
+            </button>
+          </div>
+        </form>
+      </BottomSheet>
 
       {/* Create group bottom sheet */}
       <BottomSheet
