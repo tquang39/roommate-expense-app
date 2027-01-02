@@ -2,23 +2,32 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
   ClipboardPaste,
   Link2,
+  Loader2,
   Lock,
   Plus,
   Trash2,
   Users,
 } from 'lucide-react'
 import { createGroup, resolveGroupInvite } from '@/app/actions/group'
+import {
+  AnimatedCodeInput,
+  type CodeInputStatus,
+} from '@/components/ui/animated-code-input'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { BrandLogo } from '@/components/ui/brand-logo'
 import { LinkPendingIcon } from '@/components/ui/link-pending-icon'
 import { useRecentGroups } from '@/hooks/use-recent-groups'
+import {
+  sanitizeCodeInput,
+  shouldRoutePasteToUrl,
+} from '@/lib/code-input-utils'
 
 export function GroupsWorkspaceClient() {
   const router = useRouter()
@@ -32,9 +41,27 @@ export function GroupsWorkspaceClient() {
   const [formError, setFormError] = useState<string | null>(null)
 
   const [isJoinOpen, setIsJoinOpen] = useState(false)
+  const [joinTab, setJoinTab] = useState<'code' | 'link'>('code')
+  const [joinCode, setJoinCode] = useState('')
   const [joinInput, setJoinInput] = useState('')
-  const [isJoining, setIsJoining] = useState(false)
+  const [joinStatus, setJoinStatus] = useState<CodeInputStatus>('idle')
   const [joinError, setJoinError] = useState<string | null>(null)
+  const [joinReplayKey, setJoinReplayKey] = useState(0)
+  const [joinErrorShakeKey, setJoinErrorShakeKey] = useState(0)
+  const joinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const isJoining = joinStatus === 'verifying' || joinStatus === 'success'
+
+  const clearJoinTimer = () => {
+    if (joinTimerRef.current) {
+      clearTimeout(joinTimerRef.current)
+      joinTimerRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    return () => clearJoinTimer()
+  }, [])
 
   // submits the new group form via server action, guards double-submit, and redirects to the group url
   const handleCreateGroup = async (e: React.FormEvent) => {
@@ -70,26 +97,133 @@ export function GroupsWorkspaceClient() {
     setNewGroupPin('')
   }
 
-  // resets join-group sheet state unless a lookup is in flight
+  // opens the join sheet starting cleanly on the 8-character code tab
+  const handleOpenJoinModal = () => {
+    clearJoinTimer()
+    setJoinError(null)
+    setJoinStatus('idle')
+    setJoinTab('code')
+    setJoinCode('')
+    setJoinInput('')
+    setJoinReplayKey((k) => k + 1)
+    setIsJoinOpen(true)
+  }
+
+  // resets join-group sheet state unless a lookup or success transition is in flight
   const handleCloseJoinModal = () => {
     if (isJoining) return
+    clearJoinTimer()
     setIsJoinOpen(false)
     setJoinError(null)
+    setJoinStatus('idle')
+    setJoinCode('')
     setJoinInput('')
   }
 
-  // reads an invite link or code from the device clipboard with a graceful fallback
-  const handlePasteInvite = async () => {
+  const handleSwitchJoinTab = (nextTab: 'code' | 'link') => {
+    if (isJoining || nextTab === joinTab) return
+    clearJoinTimer()
+    setJoinError(null)
+    setJoinStatus('idle')
+    setJoinTab(nextTab)
+    if (nextTab === 'code') {
+      setJoinReplayKey((k) => k + 1)
+    }
+  }
+
+  // validates an invite link or 8-character code via server action and opens the group
+  const submitJoinInvite = async (
+    rawValue: string,
+    sourceTab: 'code' | 'link'
+  ) => {
+    if (isJoining) return
+    clearJoinTimer()
+    setJoinError(null)
+    setJoinStatus('verifying')
     try {
-      const text = await navigator.clipboard.readText()
-      if (text.trim()) {
-        setJoinInput(text.trim())
-        setJoinError(null)
-      } else {
+      const result = await resolveGroupInvite(rawValue)
+      if (!result.success) {
+        setJoinError(result.error)
+        setJoinStatus('error')
+        setJoinErrorShakeKey((k) => k + 1)
+        joinTimerRef.current = setTimeout(() => {
+          if (sourceTab === 'code') {
+            setJoinCode('')
+          }
+          setJoinStatus('idle')
+        }, 650)
+        return
+      }
+      if (!result.group.hasPin) {
+        saveRecentGroup({ id: result.group.id, name: result.group.name })
+      }
+      setJoinStatus('success')
+      joinTimerRef.current = setTimeout(
+        () => {
+          setJoinCode('')
+          setJoinInput('')
+          setJoinStatus('idle')
+          setIsJoinOpen(false)
+          router.push(`/groups/${result.group.id}`)
+        },
+        sourceTab === 'code' ? 750 : 300
+      )
+    } catch (error) {
+      console.error('Error joining group:', error)
+      setJoinError('Đã xảy ra lỗi kết nối. Vui lòng thử lại.')
+      setJoinStatus('error')
+      setJoinErrorShakeKey((k) => k + 1)
+      joinTimerRef.current = setTimeout(() => {
+        setJoinStatus('idle')
+      }, 650)
+    }
+  }
+
+  // routes a full invite link pasted inside the 8-character tab directly to link verification
+  const handleRoutedUrlPaste = (rawUrl: string) => {
+    clearJoinTimer()
+    setJoinTab('link')
+    setJoinInput(rawUrl)
+    setJoinError(null)
+    void submitJoinInvite(rawUrl, 'link')
+  }
+
+  // reads an invite link or code from the device clipboard with smart routing
+  const handlePasteInvite = async () => {
+    if (isJoining) return
+    try {
+      const text = (await navigator.clipboard.readText()).trim()
+      if (!text) {
         setJoinError(
           'Bộ nhớ tạm đang trống. Hãy copy link hoặc mã nhóm trước.'
         )
+        return
       }
+
+      if (joinTab === 'code') {
+        if (shouldRoutePasteToUrl(text)) {
+          handleRoutedUrlPaste(text)
+          return
+        }
+        const cleaned = sanitizeCodeInput(text, 8, 'alphanumeric')
+        if (!cleaned) {
+          setJoinError(
+            'Nội dung vừa dán không phải mã nhóm 8 ký tự hay link mời.'
+          )
+          return
+        }
+        setJoinCode(cleaned)
+        setJoinError(null)
+        if (joinStatus === 'error') setJoinStatus('idle')
+        if (cleaned.length === 8) {
+          void submitJoinInvite(cleaned, 'code')
+        }
+        return
+      }
+
+      setJoinInput(text)
+      setJoinError(null)
+      if (joinStatus === 'error') setJoinStatus('idle')
     } catch (error) {
       console.error('Error reading clipboard:', error)
       setJoinError(
@@ -98,30 +232,15 @@ export function GroupsWorkspaceClient() {
     }
   }
 
-  // validates an invite link or 8-character code via server action and opens the group
-  const handleJoinGroup = async (e: React.FormEvent) => {
+  const handleJoinGroup = (e: React.FormEvent) => {
     e.preventDefault()
-    if (isJoining) return
-    setJoinError(null)
-    setIsJoining(true)
-    try {
-      const result = await resolveGroupInvite(joinInput)
-      if (!result.success) {
-        setJoinError(result.error)
-        return
-      }
-      if (!result.group.hasPin) {
-        saveRecentGroup({ id: result.group.id, name: result.group.name })
-      }
-      setJoinInput('')
-      setIsJoinOpen(false)
-      router.push(`/groups/${result.group.id}`)
-    } catch (error) {
-      console.error('Error joining group:', error)
-      setJoinError('Đã xảy ra lỗi kết nối. Vui lòng thử lại.')
-    } finally {
-      setIsJoining(false)
+    if (joinTab === 'code') {
+      if (joinCode.length !== 8) return
+      void submitJoinInvite(joinCode, 'code')
+      return
     }
+    if (!joinInput.trim()) return
+    void submitJoinInvite(joinInput, 'link')
   }
 
   return (
@@ -204,10 +323,7 @@ export function GroupsWorkspaceClient() {
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setJoinError(null)
-                  setIsJoinOpen(true)
-                }}
+                onClick={handleOpenJoinModal}
                 className="tactile-press mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-4 py-2.5 text-xs font-semibold text-[var(--sc-ink)] hover:border-[#d6d3d1] hover:bg-white"
               >
                 <Link2 className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
@@ -261,10 +377,7 @@ export function GroupsWorkspaceClient() {
         <div className="liquid-glass-surface pointer-events-auto inline-flex items-center gap-1.5 rounded-full p-2">
           <button
             type="button"
-            onClick={() => {
-              setJoinError(null)
-              setIsJoinOpen(true)
-            }}
+            onClick={handleOpenJoinModal}
             className="tactile-press inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[14.5px] font-semibold text-[var(--sc-ink)] hover:bg-black/5"
           >
             <Link2 className="h-4 w-4 text-[var(--sc-accent)]" />
@@ -296,42 +409,120 @@ export function GroupsWorkspaceClient() {
         subtitle="Nhập mã 8 ký tự hoặc dán link mời từ bạn cùng phòng."
       >
         <form onSubmit={handleJoinGroup} className="space-y-4">
-          <div>
-            <label
-              htmlFor="join-group-input"
-              className="mb-1.5 block text-xs font-medium text-[var(--sc-ink-subtle)]"
+          {/* Compact 2-tab switcher */}
+          <div
+            className="grid grid-cols-2 rounded-xl bg-[var(--sc-muted-bg)] p-0.5 text-xs"
+            role="tablist"
+            aria-label="Cách tham gia nhóm"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={joinTab === 'code'}
+              disabled={isJoining}
+              onClick={() => handleSwitchJoinTab('code')}
+              className={`cursor-pointer rounded-[10px] py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                joinTab === 'code'
+                  ? 'bg-[var(--sc-surface)] font-semibold text-[var(--sc-ink)] shadow-sm'
+                  : 'font-medium text-[var(--sc-ink-muted)] hover:text-[var(--sc-ink)]'
+              }`}
             >
-              Mã nhóm hoặc đường link mời
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="join-group-input"
-                type="text"
-                value={joinInput}
-                onChange={(e) => {
-                  setJoinInput(e.target.value)
+              Mã 8 ký tự
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={joinTab === 'link'}
+              disabled={isJoining}
+              onClick={() => handleSwitchJoinTab('link')}
+              className={`cursor-pointer rounded-[10px] py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                joinTab === 'link'
+                  ? 'bg-[var(--sc-surface)] font-semibold text-[var(--sc-ink)] shadow-sm'
+                  : 'font-medium text-[var(--sc-ink-muted)] hover:text-[var(--sc-ink)]'
+              }`}
+            >
+              Dán link
+            </button>
+          </div>
+
+          {joinTab === 'code' ? (
+            <div className="space-y-2.5">
+              <label htmlFor="join-code-input" className="sr-only">
+                Mã nhóm 8 ký tự
+              </label>
+              <AnimatedCodeInput
+                length={8}
+                mode="alphanumeric"
+                groupBreakAt={4}
+                value={joinCode}
+                onChange={(nextValue) => {
+                  clearJoinTimer()
+                  setJoinCode(nextValue)
+                  if (joinStatus === 'error') setJoinStatus('idle')
                   if (joinError) setJoinError(null)
                 }}
-                placeholder="VD: K7M9-P2X4 hoặc dán link mời..."
-                disabled={isJoining}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                className="min-w-0 flex-1 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-sm text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+                onComplete={(completedCode) => {
+                  void submitJoinInvite(completedCode, 'code')
+                }}
+                onUrlPaste={handleRoutedUrlPaste}
+                status={joinStatus}
+                drawDelayMs={140}
+                replayKey={joinReplayKey}
+                errorShakeKey={joinErrorShakeKey}
                 autoFocus
+                inputId="join-code-input"
+                ariaLabel="Mã nhóm 8 ký tự"
               />
-              <button
-                type="button"
-                onClick={handlePasteInvite}
-                disabled={isJoining}
-                className="tactile-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--sc-ink)] hover:border-[#d6d3d1] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <ClipboardPaste className="h-4 w-4 text-[var(--sc-accent)]" />
-                <span>Dán</span>
-              </button>
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={handlePasteInvite}
+                  disabled={isJoining}
+                  className="tactile-press inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[var(--sc-muted-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--sc-accent)] hover:bg-[var(--sc-border)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ClipboardPaste className="h-3.5 w-3.5" />
+                  <span>Dán</span>
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="join-group-input"
+                className="mb-1.5 block text-xs font-medium text-[var(--sc-ink-subtle)]"
+              >
+                Đường link mời hoặc tin nhắn chứa link
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="join-group-input"
+                  type="text"
+                  value={joinInput}
+                  onChange={(e) => {
+                    setJoinInput(e.target.value)
+                    if (joinStatus === 'error') setJoinStatus('idle')
+                    if (joinError) setJoinError(null)
+                  }}
+                  placeholder="VD: https://.../groups/..."
+                  disabled={isJoining}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="min-w-0 flex-1 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-sm text-[var(--sc-ink)] placeholder:text-[#a8a29e] focus:border-[var(--sc-accent)] focus:bg-white focus:outline-none disabled:opacity-60"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={handlePasteInvite}
+                  disabled={isJoining}
+                  className="tactile-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--sc-border)] bg-[var(--sc-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--sc-ink)] hover:border-[#d6d3d1] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ClipboardPaste className="h-4 w-4 text-[var(--sc-accent)]" />
+                  <span>Dán</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {joinError && (
             <div
@@ -353,10 +544,26 @@ export function GroupsWorkspaceClient() {
             </button>
             <button
               type="submit"
-              disabled={isJoining || !joinInput.trim()}
-              className="tactile-press flex-[1.5] cursor-pointer rounded-xl bg-[var(--sc-accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--sc-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={
+                isJoining ||
+                (joinTab === 'code' ? joinCode.length !== 8 : !joinInput.trim())
+              }
+              className={
+                joinStatus === 'success'
+                  ? 'flex flex-[1.5] items-center justify-center gap-1.5 rounded-xl border border-[#a7f3d0] bg-[var(--sc-accent-soft)] px-4 py-3 text-sm font-semibold text-[var(--sc-accent)] transition-colors'
+                  : 'tactile-press flex flex-[1.5] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--sc-accent)] px-4 py-3 text-sm font-semibold text-white hover:bg-[var(--sc-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60'
+              }
             >
-              {isJoining ? 'Đang tìm...' : 'Mở nhóm'}
+              {joinStatus === 'verifying' ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Đang tìm...</span>
+                </>
+              ) : joinStatus === 'success' ? (
+                <span>Đã tìm thấy ✓</span>
+              ) : (
+                <span>Mở nhóm</span>
+              )}
             </button>
           </div>
         </form>
