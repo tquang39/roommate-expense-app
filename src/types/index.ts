@@ -22,6 +22,7 @@ export interface Group {
   created_by: string | null
   created_at: string
   pin_hash?: string | null
+  invite_code?: string | null
 }
 
 export interface GroupMember {
