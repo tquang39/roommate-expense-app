@@ -17,6 +17,11 @@ export const metadata: Metadata = {
   title: "Sổ Chung — Cùng chia sẻ, cùng thoải mái",
   description:
     "Ứng dụng chia tiền phòng trọ, rút gọn số lệnh chuyển khoản, hỗ trợ VietQR Napas247 và không cần đăng nhập.",
+  appleWebApp: {
+    capable: true,
+    title: "Sổ Chung",
+    statusBarStyle: "default",
+  }
 };
 
 export const viewport: Viewport = {
